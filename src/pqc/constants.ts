@@ -55,7 +55,13 @@ export const ML_DSA_PRECOMPILE_SELECTORS = {
   registerKey: 0x04,
   getKey: 0x05,
   hasKey: 0x06,
+  bindHybridKey: 0x07,
+  getHybridKey: 0x08,
 } as const
+
+/** Domain separation prefix for `bindHybridKey` (`0x07`) Proof-of-Possession signatures (25 ASCII bytes). */
+export const ML_DSA_HYBRID_KEY_BIND_DOMAIN =
+  'DIESIS_HYBRID_KEY_BIND_V1' as const
 
 /** Fixed gas schedule constants for the ML-DSA precompile (`0x...0300`). */
 export const ML_DSA_PRECOMPILE_GAS = {
@@ -66,6 +72,7 @@ export const ML_DSA_PRECOMPILE_GAS = {
   registrySstore: 20_000n,
   registerKeyBase: 40_000n,
   registerKeyPerByte: 625n,
+  registerKeyMismatchRevert: 3_000n,
   getKey: 2_100n,
   hasKey: 3_000n,
 } as const

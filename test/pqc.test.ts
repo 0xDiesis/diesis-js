@@ -21,6 +21,8 @@ import {
   decodeMlDsaTransaction,
   decodeMlDsaVerifyResult,
   deriveMlDsaAddress,
+  encodeMlDsaBindHybridKeyCalldata,
+  encodeMlDsaGetHybridKeyCalldata,
   encodeMlDsaGetKeyCalldata,
   encodeMlDsaHasKeyCalldata,
   encodeMlDsaRegisterKeyCalldata,
@@ -30,6 +32,7 @@ import {
   expectedMlDsaPubkeyLength,
   expectedMlDsaSignatureLength,
   hashMlDsaTransaction,
+  hybridKeyBindDigest,
   isMlDsaLevel,
   ML_DSA_44_PUBKEY_LEN,
   ML_DSA_44_SIGNATURE_LEN,
@@ -37,16 +40,19 @@ import {
   ML_DSA_65_SIGNATURE_LEN,
   ML_DSA_87_PUBKEY_LEN,
   ML_DSA_87_SIGNATURE_LEN,
+  ML_DSA_HYBRID_KEY_BIND_DOMAIN,
   ML_DSA_KEY_SIZES,
   ML_DSA_LEVELS,
   ML_DSA_PRECOMPILE_ADDRESS,
   ML_DSA_PRECOMPILE_GAS,
   ML_DSA_PRECOMPILE_SELECTORS,
   ML_DSA_TX_TYPE_ID,
+  mlDsaBindHybridKeyGas,
   mlDsaGetKeyGas,
   mlDsaPublicKeyMode,
   mlDsaRegisterKeyGas,
   mlDsaSignatureHash,
+  mlDsaVerifyGas,
   mlDsaVerifySelector,
   sendMlDsaTransaction,
   signatureHash,
@@ -1067,7 +1073,13 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
       registerKey: 0x04,
       getKey: 0x05,
       hasKey: 0x06,
+      bindHybridKey: 0x07,
+      getHybridKey: 0x08,
     })
+    expect(ML_DSA_HYBRID_KEY_BIND_DOMAIN).toBe('DIESIS_HYBRID_KEY_BIND_V1')
+    expect(new TextEncoder().encode(ML_DSA_HYBRID_KEY_BIND_DOMAIN).length).toBe(
+      25,
+    )
     expect(ML_DSA_PRECOMPILE_GAS).toEqual({
       verify44: 3_000n,
       verify65: 4_500n,
@@ -1076,6 +1088,7 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
       registrySstore: 20_000n,
       registerKeyBase: 40_000n,
       registerKeyPerByte: 625n,
+      registerKeyMismatchRevert: 3_000n,
       getKey: 2_100n,
       hasKey: 3_000n,
     })
@@ -1084,6 +1097,13 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
     expect(mlDsaVerifySelector(65)).toBe(0x02)
     expect(mlDsaVerifySelector(87)).toBe(0x03)
 
+    expect(mlDsaVerifyGas(44)).toBe(3_000n)
+    expect(mlDsaVerifyGas(65)).toBe(4_500n)
+    expect(mlDsaVerifyGas(87)).toBe(6_500n)
+    expect(() => mlDsaVerifyGas(99 as MlDsaLevel)).toThrow(
+      /unsupported ml-dsa/i,
+    )
+
     expect(mlDsaRegisterKeyGas(44)).toBe(860_000n)
     expect(mlDsaRegisterKeyGas(65)).toBe(1_260_000n)
     expect(mlDsaRegisterKeyGas(87)).toBe(1_660_000n)
@@ -1091,6 +1111,18 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
     expect(mlDsaRegisterKeyGas(65)).toBe(40_000n + 625n * 1952n)
     expect(mlDsaRegisterKeyGas(87)).toBe(40_000n + 625n * 2592n)
     expect(() => mlDsaRegisterKeyGas(99 as MlDsaLevel)).toThrow(
+      /unsupported ml-dsa/i,
+    )
+
+    expect(mlDsaBindHybridKeyGas(44)).toBe(863_000n)
+    expect(mlDsaBindHybridKeyGas(65)).toBe(1_264_500n)
+    expect(mlDsaBindHybridKeyGas(87)).toBe(1_666_500n)
+    for (const level of ML_DSA_LEVELS) {
+      expect(mlDsaBindHybridKeyGas(level)).toBe(
+        mlDsaVerifyGas(level) + mlDsaRegisterKeyGas(level),
+      )
+    }
+    expect(() => mlDsaBindHybridKeyGas(99 as MlDsaLevel)).toThrow(
       /unsupported ml-dsa/i,
     )
 
@@ -1157,7 +1189,7 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
     },
   )
 
-  it('encodes getKey (0x05) and hasKey (0x06) calldata (21 bytes)', () => {
+  it('encodes getKey (0x05), hasKey (0x06), and getHybridKey (0x08) calldata (21 bytes)', () => {
     const account = getAddress('0x000000000000000000000000000000000000AbCd')
 
     const getKeyData = encodeMlDsaGetKeyCalldata(account)
@@ -1167,7 +1199,135 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
     const hasKeyData = encodeMlDsaHasKeyCalldata(account)
     expect(byteLen(hasKeyData)).toBe(21)
     expect(hasKeyData).toBe('0x06000000000000000000000000000000000000abcd')
+
+    const getHybridKeyData = encodeMlDsaGetHybridKeyCalldata(account)
+    expect(byteLen(getHybridKeyData)).toBe(21)
+    expect(getHybridKeyData).toBe(
+      '0x08000000000000000000000000000000000000abcd',
+    )
+    expect(getHybridKeyData.slice(4)).toBe(getKeyData.slice(4))
   })
+
+  it('computes canonical hybridKeyBindDigest matching ml_dsa.rs golden vectors', () => {
+    // 53-byte preimage: b"DIESIS_HYBRID_KEY_BIND_V1" (25B) || chain_id_u64_be (8B) || caller (20B)
+    const callerEc = getAddress('0xecececececececececececececececececececec')
+    const expected1980Ec =
+      '0x5a9029fef48ab20540fa650072bbf852800d61ee8af9575e5089efec0bc52cd5'
+    expect(hybridKeyBindDigest(1980, callerEc)).toBe(expected1980Ec)
+    expect(hybridKeyBindDigest(1980n, callerEc)).toBe(expected1980Ec)
+    expect(
+      hybridKeyBindDigest(
+        1980n,
+        '0xecececececececececececececececececececec' as Address,
+      ),
+    ).toBe(expected1980Ec)
+    expect(
+      hybridKeyBindDigest(
+        1980n,
+        '0xECECECECECECECECECECECECECECECECECECECEC' as Address,
+      ),
+    ).toBe(expected1980Ec)
+
+    // Chain ID 1 with 0x11..11
+    expect(
+      hybridKeyBindDigest(
+        1,
+        getAddress('0x1111111111111111111111111111111111111111'),
+      ),
+    ).toBe('0x9b9062e315ceb05e671828a880cbce3799918828005dc61bbd909c40cfd37f76')
+
+    // uint64 boundary values: 0 and 0xffffffffffffffff
+    expect(hybridKeyBindDigest(0, zeroAddress)).toBe(
+      '0x200e50c4429426b65972b272fc7b675612ad345da49c1e21a100179a2ce43de8',
+    )
+    expect(hybridKeyBindDigest(0n, zeroAddress)).toBe(
+      '0x200e50c4429426b65972b272fc7b675612ad345da49c1e21a100179a2ce43de8',
+    )
+    expect(
+      hybridKeyBindDigest(
+        0xffffffffffffffffn,
+        getAddress('0xffffffffffffffffffffffffffffffffffffffff'),
+      ),
+    ).toBe('0x970d5894961de5b755e90d89ed872ea62cfb7acbd38ac8ba257c375976a3fb37')
+
+    // Sensitive to chainId and caller changes
+    expect(hybridKeyBindDigest(1981n, callerEc)).not.toBe(expected1980Ec)
+    expect(
+      hybridKeyBindDigest(
+        1980n,
+        getAddress('0x0000000000000000000000000000000000000001'),
+      ),
+    ).not.toBe(expected1980Ec)
+  })
+
+  it('rejects out-of-range chainId and invalid caller in hybridKeyBindDigest', () => {
+    const validCaller = getAddress('0xecececececececececececececececececececec')
+    expect(() => hybridKeyBindDigest(-1, validCaller)).toThrow(/uint64/i)
+    expect(() => hybridKeyBindDigest(-1n, validCaller)).toThrow(/uint64/i)
+    expect(() => hybridKeyBindDigest(1n << 64n, validCaller)).toThrow(/uint64/i)
+    expect(() => hybridKeyBindDigest(1.5, validCaller)).toThrow(/safe integer/i)
+    expect(() => hybridKeyBindDigest(Number.NaN, validCaller)).toThrow(
+      /safe integer/i,
+    )
+    expect(() =>
+      hybridKeyBindDigest(Number.POSITIVE_INFINITY, validCaller),
+    ).toThrow(/safe integer/i)
+    expect(() =>
+      hybridKeyBindDigest(Number.MAX_SAFE_INTEGER + 1, validCaller),
+    ).toThrow(/safe integer/i)
+
+    expect(() => hybridKeyBindDigest(1980, '0x1234' as Address)).toThrow(
+      /20-byte/i,
+    )
+    expect(() => hybridKeyBindDigest(1980, '0x' as Address)).toThrow(/20-byte/i)
+    expect(() =>
+      hybridKeyBindDigest(1980, 'not-an-address' as Address),
+    ).toThrow(/20-byte/i)
+    expect(() =>
+      hybridKeyBindDigest(1980, repeatByte('aa', 21) as Address),
+    ).toThrow(/20-byte/i)
+  })
+
+  it.each([
+    [44 as MlDsaLevel, '2c', 3734],
+    [65 as MlDsaLevel, '41', 5263],
+    [87 as MlDsaLevel, '57', 7221],
+  ])(
+    'encodes bindHybridKey (0x07) calldata for ML-DSA-%d (level byte 0x%s, %d bytes)',
+    (level, levelHex, expectedBytes) => {
+      const pkLen = ML_DSA_KEY_SIZES[level].publicKey
+      const sigLen = ML_DSA_KEY_SIZES[level].signature
+      const pkHex = repeatByte('ab', pkLen)
+      const sigHex = repeatByte('cd', sigLen)
+      const pkBytes = new Uint8Array(pkLen).fill(0xab)
+      const sigBytes = new Uint8Array(sigLen).fill(0xcd)
+
+      const fromHex = encodeMlDsaBindHybridKeyCalldata(level, pkHex, sigHex)
+      expect(byteLen(fromHex)).toBe(expectedBytes)
+      expect(fromHex.slice(0, 6)).toBe(`0x07${levelHex}`)
+      const pkEnd = 6 + pkLen * 2
+      expect(fromHex.slice(6, pkEnd)).toBe(pkHex.slice(2))
+      expect(fromHex.slice(pkEnd)).toBe(sigHex.slice(2))
+
+      // Uppercase hex normalizes identically, and Uint8Array inputs produce identical bytes
+      expect(
+        encodeMlDsaBindHybridKeyCalldata(
+          level,
+          `0x${pkHex.slice(2).toUpperCase()}` as Hex,
+          `0x${sigHex.slice(2).toUpperCase()}` as Hex,
+        ),
+      ).toBe(fromHex)
+      expect(encodeMlDsaBindHybridKeyCalldata(level, pkBytes, sigBytes)).toBe(
+        fromHex,
+      )
+      expect(encodeMlDsaBindHybridKeyCalldata(level, pkHex, sigBytes)).toBe(
+        fromHex,
+      )
+      expect(encodeMlDsaBindHybridKeyCalldata(level, pkBytes, sigHex)).toBe(
+        fromHex,
+      )
+    },
+  )
 
   it('decodes getKey results for unregistered and all 3 registered levels', () => {
     const emptyResult = abiEncodeGetKey(0, '0x')
@@ -1219,6 +1379,55 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
     expect(() => encodeMlDsaHasKeyCalldata('0x1234' as Address)).toThrow(
       /20-byte/i,
     )
+    expect(() => encodeMlDsaGetHybridKeyCalldata('0x1234' as Address)).toThrow(
+      /20-byte/i,
+    )
+
+    // bindHybridKey rejections (invalid level, wrong pk/sig length in Hex & Uint8Array, malformed hex)
+    expect(() =>
+      encodeMlDsaBindHybridKeyCalldata(99 as MlDsaLevel, pk44, sig44),
+    ).toThrow(/unsupported ml-dsa/i)
+    expect(() =>
+      encodeMlDsaBindHybridKeyCalldata(
+        44,
+        repeatByte('56', ML_DSA_44_PUBKEY_LEN - 1),
+        sig44,
+      ),
+    ).toThrow(/public key length/i)
+    expect(() =>
+      encodeMlDsaBindHybridKeyCalldata(
+        44,
+        new Uint8Array(ML_DSA_44_PUBKEY_LEN + 1),
+        sig44,
+      ),
+    ).toThrow(/public key length/i)
+    expect(() =>
+      encodeMlDsaBindHybridKeyCalldata(
+        65,
+        pk44,
+        repeatByte('34', ML_DSA_65_SIGNATURE_LEN),
+      ),
+    ).toThrow(/public key length/i)
+    expect(() =>
+      encodeMlDsaBindHybridKeyCalldata(
+        44,
+        pk44,
+        repeatByte('34', ML_DSA_44_SIGNATURE_LEN - 1),
+      ),
+    ).toThrow(/signature length/i)
+    expect(() =>
+      encodeMlDsaBindHybridKeyCalldata(
+        44,
+        pk44,
+        new Uint8Array(ML_DSA_44_SIGNATURE_LEN + 1),
+      ),
+    ).toThrow(/signature length/i)
+    expect(() =>
+      encodeMlDsaBindHybridKeyCalldata(44, '0x123' as Hex, sig44),
+    ).toThrow(/hex string or Uint8Array/i)
+    expect(() =>
+      encodeMlDsaBindHybridKeyCalldata(44, pk44, '0x123' as Hex),
+    ).toThrow(/hex string or Uint8Array/i)
 
     // Malformed getKey results
     expect(() => decodeMlDsaGetKeyResult('0x')).toThrow(/at least 96/i)

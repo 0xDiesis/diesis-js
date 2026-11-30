@@ -1,10 +1,22 @@
-import { concat, getAddress, numberToHex, type Address, type Hex } from 'viem'
+import {
+  bytesToHex,
+  concat,
+  getAddress,
+  isAddress,
+  keccak256,
+  numberToHex,
+  stringToBytes,
+  toBytes,
+  type Address,
+  type Hex,
+} from 'viem'
 
 import {
   assertMlDsaLevel,
   expectedMlDsaPubkeyLength,
   expectedMlDsaSignatureLength,
   isMlDsaLevel,
+  ML_DSA_HYBRID_KEY_BIND_DOMAIN,
   ML_DSA_KEY_SIZES,
   ML_DSA_PRECOMPILE_GAS,
   ML_DSA_PRECOMPILE_SELECTORS,
@@ -12,10 +24,10 @@ import {
 } from './constants.js'
 
 const HEX_BYTES_RE = /^0x(?:[0-9a-fA-F]{2})*$/
-const HEX_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
 const HEX_BYTES32_RE = /^0x[0-9a-fA-F]{64}$/
+const MAX_UINT64 = 0xffffffffffffffffn
 
-/** Decoded result of the ML-DSA precompile `getKey` (`0x05`) call. */
+/** Decoded result of the ML-DSA precompile `getKey` (`0x05`) and `getHybridKey` (`0x08`) calls. */
 export type MlDsaGetKeyResult =
   | {
       registered: false
@@ -52,11 +64,56 @@ function assertExactBytes(
   return hex
 }
 
+function assertExactBytesInput(
+  value: unknown,
+  expectedLen: number,
+  name: string,
+): Hex {
+  if (value instanceof Uint8Array) {
+    if (value.length !== expectedLen) {
+      throw new Error(
+        `Invalid ML-DSA ${name} length: expected ${expectedLen} bytes, got ${value.length}`,
+      )
+    }
+    return bytesToHex(value)
+  }
+  if (typeof value !== 'string' || !HEX_BYTES_RE.test(value)) {
+    throw new Error(
+      `ML-DSA ${name} must be an even-length 0x-prefixed hex string or Uint8Array`,
+    )
+  }
+  const hex = value.toLowerCase() as Hex
+  const actualLen = (hex.length - 2) / 2
+  if (actualLen !== expectedLen) {
+    throw new Error(
+      `Invalid ML-DSA ${name} length: expected ${expectedLen} bytes, got ${actualLen}`,
+    )
+  }
+  return hex
+}
+
 function assertAddress(value: unknown, name: string): Address {
-  if (typeof value !== 'string' || !HEX_ADDRESS_RE.test(value)) {
+  if (typeof value !== 'string' || !isAddress(value, { strict: false })) {
     throw new Error(`ML-DSA ${name} must be a 20-byte hex address`)
   }
   return getAddress(value)
+}
+
+function assertUint64(value: number | bigint, name: string): bigint {
+  let big: bigint
+  if (typeof value === 'bigint') {
+    big = value
+  } else if (typeof value === 'number' && Number.isSafeInteger(value)) {
+    big = BigInt(value)
+  } else {
+    throw new Error(`ML-DSA ${name} must be a safe integer or bigint`)
+  }
+  if (big < 0n || big > MAX_UINT64) {
+    throw new Error(
+      `ML-DSA ${name} must be a uint64 (0 <= ${name} <= 0xffffffffffffffff)`,
+    )
+  }
+  return big
 }
 
 /** Return the 1-byte verify selector (`0x01` / `0x02` / `0x03`) for an ML-DSA security level. */
@@ -72,6 +129,19 @@ export function mlDsaVerifySelector(level: MlDsaLevel): 0x01 | 0x02 | 0x03 {
   }
 }
 
+/** Compute the exact precompile gas cost for signature verification at the given ML-DSA security level. */
+export function mlDsaVerifyGas(level: MlDsaLevel): bigint {
+  assertMlDsaLevel(level)
+  switch (level) {
+    case 44:
+      return ML_DSA_PRECOMPILE_GAS.verify44
+    case 65:
+      return ML_DSA_PRECOMPILE_GAS.verify65
+    case 87:
+      return ML_DSA_PRECOMPILE_GAS.verify87
+  }
+}
+
 /** Compute the exact precompile gas cost for `registerKey` at the given ML-DSA security level. */
 export function mlDsaRegisterKeyGas(level: MlDsaLevel): bigint {
   assertMlDsaLevel(level)
@@ -83,8 +153,17 @@ export function mlDsaRegisterKeyGas(level: MlDsaLevel): bigint {
 }
 
 /**
- * Compute the exact precompile gas cost for a non-empty `getKey` (`0x05`)
- * lookup at the given ML-DSA security level: `(2 + pkLen / 32) * registrySload`.
+ * Compute the exact precompile gas cost for `bindHybridKey` (`0x07`) at the
+ * given ML-DSA security level: `mlDsaVerifyGas(level) + mlDsaRegisterKeyGas(level)`.
+ */
+export function mlDsaBindHybridKeyGas(level: MlDsaLevel): bigint {
+  return mlDsaVerifyGas(level) + mlDsaRegisterKeyGas(level)
+}
+
+/**
+ * Compute the exact precompile gas cost for a non-empty `getKey` (`0x05`) or
+ * `getHybridKey` (`0x08`) lookup at the given ML-DSA security level:
+ * `(2 + pkLen / 32) * registrySload`.
  *
  * Empty lookups (unregistered accounts) cost `ML_DSA_PRECOMPILE_GAS.getKey`
  * (`2_100n`, 1 cold SLOAD).
@@ -94,6 +173,27 @@ export function mlDsaGetKeyGas(level: MlDsaLevel): bigint {
   return (
     (2n + BigInt(ML_DSA_KEY_SIZES[level].publicKey) / 32n) *
     ML_DSA_PRECOMPILE_GAS.registrySload
+  )
+}
+
+/**
+ * Compute the domain-separated Proof-of-Possession digest signed by the ML-DSA
+ * key in `bindHybridKey` (`0x07`):
+ * `keccak256("DIESIS_HYBRID_KEY_BIND_V1" || uint64_be(chainId) || caller[20])`
+ * (53-byte preimage).
+ */
+export function hybridKeyBindDigest(
+  chainId: number | bigint,
+  caller: Address,
+): Hex {
+  const normalizedChainId = assertUint64(chainId, 'chainId')
+  const normalizedCaller = assertAddress(caller, 'caller')
+  return keccak256(
+    concat([
+      stringToBytes(ML_DSA_HYBRID_KEY_BIND_DOMAIN),
+      toBytes(normalizedChainId, { size: 8 }),
+      toBytes(normalizedCaller),
+    ]),
   )
 }
 
@@ -176,7 +276,7 @@ export function encodeMlDsaGetKeyCalldata(account: Address): Hex {
 
 /**
  * Decode the ABI-encoded `(uint8 level, bytes pubkey)` return payload of the
- * ML-DSA precompile `getKey` (`0x05`) selector.
+ * ML-DSA precompile `getKey` (`0x05`) or `getHybridKey` (`0x08`) selector.
  *
  * Canonical layout from `crates/evm/src/precompiles/ml_dsa.rs`:
  * - Word 0: `level` (`uint256`: `0` when unregistered, or `44` / `65` / `87`)
@@ -269,6 +369,52 @@ export function encodeMlDsaHasKeyCalldata(account: Address): Hex {
  */
 export function decodeMlDsaHasKeyResult(data: Hex): boolean {
   return decodeUint256Bool(data, 'hasKey')
+}
+
+/**
+ * Encode raw calldata for the ML-DSA precompile `bindHybridKey` (`0x07`) selector:
+ * `0x07 || level[1] || publicKey[pkLen] || signature[sigLen]`.
+ *
+ * The precompile verifies `signature` over {@link hybridKeyBindDigest}`(chainId, msg.sender)`
+ * and stores the bound key in isolated hybrid storage slot 1.
+ */
+export function encodeMlDsaBindHybridKeyCalldata(
+  level: MlDsaLevel,
+  publicKey: Hex | Uint8Array,
+  signature: Hex | Uint8Array,
+): Hex {
+  assertMlDsaLevel(level)
+  const pkHex = assertExactBytesInput(
+    publicKey,
+    expectedMlDsaPubkeyLength(level)!,
+    `ML-DSA-${level} public key`,
+  )
+  const sigHex = assertExactBytesInput(
+    signature,
+    expectedMlDsaSignatureLength(level)!,
+    `ML-DSA-${level} signature`,
+  )
+  return concat([
+    numberToHex(ML_DSA_PRECOMPILE_SELECTORS.bindHybridKey, { size: 1 }),
+    numberToHex(level, { size: 1 }),
+    pkHex,
+    sigHex,
+  ])
+}
+
+/**
+ * Encode raw calldata for the ML-DSA precompile `getHybridKey` (`0x08`) selector:
+ * `0x08 || account[20]` (21 bytes).
+ *
+ * The ABI-encoded `(uint8 level, bytes pubkey)` return payload matches `getKey`
+ * (`0x05`) and can be decoded with {@link decodeMlDsaGetKeyResult}.
+ */
+export function encodeMlDsaGetHybridKeyCalldata(account: Address): Hex {
+  const normalized = assertAddress(account, 'account')
+  return concat([
+    numberToHex(ML_DSA_PRECOMPILE_SELECTORS.getHybridKey, { size: 1 }),
+    normalized.toLowerCase() as Hex,
+  ])
 }
 
 function decodeUint256Bool(data: Hex, label: string): boolean {
