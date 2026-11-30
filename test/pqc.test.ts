@@ -159,17 +159,90 @@ describe('ML-DSA constants & level helpers', () => {
     expect(() => assertMlDsaLevel(99)).toThrow(/unsupported ml-dsa/i)
   })
 
-  it('derives the canonical last-20-bytes keccak256 address from Hex or Uint8Array', () => {
-    const pubkeyHex = repeatByte('aa', ML_DSA_65_PUBKEY_LEN)
-    const pubkeyBytes = new Uint8Array(ML_DSA_65_PUBKEY_LEN).fill(0xaa)
-    const expected = getAddress(`0x${keccak256(pubkeyHex).slice(-40)}`)
+  it('derives the canonical last-20-bytes keccak256 address across all 3 FIPS 204 levels', () => {
+    for (const level of ML_DSA_LEVELS) {
+      const len = ML_DSA_KEY_SIZES[level].publicKey
+      const pubkeyHex = repeatByte('aa', len)
+      const pubkeyBytes = new Uint8Array(len).fill(0xaa)
+      const expected = getAddress(`0x${keccak256(pubkeyHex).slice(-40)}`)
 
-    expect(deriveMlDsaAddress(pubkeyHex)).toBe(expected)
-    expect(deriveMlDsaAddress(pubkeyBytes)).toBe(expected)
+      expect(deriveMlDsaAddress(pubkeyHex)).toBe(expected)
+      expect(deriveMlDsaAddress(pubkeyBytes)).toBe(expected)
+      expect(deriveMlDsaAddress(pubkeyHex, level)).toBe(expected)
+      expect(deriveMlDsaAddress(pubkeyBytes, level)).toBe(expected)
+    }
+  })
 
+  it('rejects empty, non-FIPS, DER/SPKI, signature-length, mismatched-level, and invalid-level inputs in deriveMlDsaAddress', () => {
+    // Empty inputs
     expect(() => deriveMlDsaAddress('0x')).toThrow(/empty/i)
     expect(() => deriveMlDsaAddress(new Uint8Array())).toThrow(/empty/i)
+    expect(() => deriveMlDsaAddress('0x', 65)).toThrow(/public key length/i)
+    expect(() => deriveMlDsaAddress(new Uint8Array(), 65)).toThrow(
+      /public key length/i,
+    )
+
+    // Malformed hex / wrong input type
     expect(() => deriveMlDsaAddress('0xabc' as Hex)).toThrow(/hex/i)
+
+    // 32-byte key hash
+    const hash32Hex = repeatByte('aa', 32)
+    const hash32Bytes = new Uint8Array(32).fill(0xaa)
+    expect(() => deriveMlDsaAddress(hash32Hex)).toThrow(/public key length/i)
+    expect(() => deriveMlDsaAddress(hash32Bytes)).toThrow(/public key length/i)
+    expect(() => deriveMlDsaAddress(hash32Hex, 65)).toThrow(
+      /public key length/i,
+    )
+
+    // DER/SPKI-wrapped keys (+22 bytes) for all 3 levels
+    for (const level of ML_DSA_LEVELS) {
+      const derLen = ML_DSA_KEY_SIZES[level].publicKey + 22
+      const derHex = repeatByte('aa', derLen)
+      const derBytes = new Uint8Array(derLen).fill(0xaa)
+      expect(() => deriveMlDsaAddress(derHex)).toThrow(/public key length/i)
+      expect(() => deriveMlDsaAddress(derBytes)).toThrow(/public key length/i)
+      expect(() => deriveMlDsaAddress(derHex, level)).toThrow(
+        /public key length/i,
+      )
+    }
+
+    // ML-DSA signatures passed by mistake for all 3 levels
+    for (const level of ML_DSA_LEVELS) {
+      const sigLen = ML_DSA_KEY_SIZES[level].signature
+      const sigHex = repeatByte('bb', sigLen)
+      const sigBytes = new Uint8Array(sigLen).fill(0xbb)
+      expect(() => deriveMlDsaAddress(sigHex)).toThrow(/public key length/i)
+      expect(() => deriveMlDsaAddress(sigBytes)).toThrow(/public key length/i)
+      expect(() => deriveMlDsaAddress(sigHex, level)).toThrow(
+        /public key length/i,
+      )
+    }
+
+    // Mismatched explicit level
+    const pk44Hex = repeatByte('aa', ML_DSA_44_PUBKEY_LEN)
+    const pk44Bytes = new Uint8Array(ML_DSA_44_PUBKEY_LEN).fill(0xaa)
+    const pk65Hex = repeatByte('aa', ML_DSA_65_PUBKEY_LEN)
+    const pk87Hex = repeatByte('aa', ML_DSA_87_PUBKEY_LEN)
+    expect(() => deriveMlDsaAddress(pk44Hex, 65)).toThrow(
+      /ML-DSA-65 public key length/i,
+    )
+    expect(() => deriveMlDsaAddress(pk44Bytes, 87)).toThrow(
+      /ML-DSA-87 public key length/i,
+    )
+    expect(() => deriveMlDsaAddress(pk65Hex, 44)).toThrow(
+      /ML-DSA-44 public key length/i,
+    )
+    expect(() => deriveMlDsaAddress(pk87Hex, 65)).toThrow(
+      /ML-DSA-65 public key length/i,
+    )
+
+    // Invalid security level
+    expect(() => deriveMlDsaAddress(pk65Hex, 99 as MlDsaLevel)).toThrow(
+      /unsupported ml-dsa/i,
+    )
+    expect(() => deriveMlDsaAddress(pk44Bytes, 0 as MlDsaLevel)).toThrow(
+      /unsupported ml-dsa/i,
+    )
   })
 
   it('re-exports every pqc symbol from the package root', () => {
@@ -504,12 +577,14 @@ describe('Type 0x70 TxMlDsa negative & tamper rejection', () => {
     const shortPk = repeatByte('aa', ML_DSA_65_PUBKEY_LEN - 1)
     const longPk = repeatByte('aa', ML_DSA_65_PUBKEY_LEN + 1)
     const level44Pk = repeatByte('aa', ML_DSA_44_PUBKEY_LEN)
+    const shortPkAddr = getAddress(`0x${keccak256(shortPk).slice(-40)}`)
+    const longPkAddr = getAddress(`0x${keccak256(longPk).slice(-40)}`)
 
     expect(() =>
       encodeMlDsaTransaction(
         boundInlineTx(65, {
           pubkey: shortPk,
-          sender: deriveMlDsaAddress(shortPk),
+          sender: shortPkAddr,
         }),
       ),
     ).toThrow(/public key length/i)
@@ -517,7 +592,7 @@ describe('Type 0x70 TxMlDsa negative & tamper rejection', () => {
       encodeMlDsaTransaction(
         boundInlineTx(65, {
           pubkey: longPk,
-          sender: deriveMlDsaAddress(longPk),
+          sender: longPkAddr,
         }),
       ),
     ).toThrow(/public key length/i)
@@ -525,7 +600,7 @@ describe('Type 0x70 TxMlDsa negative & tamper rejection', () => {
       encodeMlDsaTransaction(
         boundInlineTx(65, {
           pubkey: level44Pk,
-          sender: deriveMlDsaAddress(level44Pk),
+          sender: deriveMlDsaAddress(level44Pk, 44),
         }),
       ),
     ).toThrow(/public key length/i)
@@ -533,7 +608,7 @@ describe('Type 0x70 TxMlDsa negative & tamper rejection', () => {
     expect(() =>
       decodeMlDsaTransaction(
         rawRlpTx({
-          9: deriveMlDsaAddress(shortPk).toLowerCase() as Hex,
+          9: shortPkAddr.toLowerCase() as Hex,
           11: shortPk,
         }),
       ),

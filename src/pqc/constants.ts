@@ -70,6 +70,12 @@ export const ML_DSA_PRECOMPILE_GAS = {
 
 const HEX_BYTES_RE = /^0x(?:[0-9a-fA-F]{2})*$/
 
+const VALID_ML_DSA_PUBKEY_LENGTHS = new Set<number>([
+  ML_DSA_44_PUBKEY_LEN,
+  ML_DSA_65_PUBKEY_LEN,
+  ML_DSA_87_PUBKEY_LEN,
+])
+
 /** Returns `true` when `value` is a supported ML-DSA security level (`44 | 65 | 87`). */
 export function isMlDsaLevel(value: unknown): value is MlDsaLevel {
   return value === 44 || value === 65 || value === 87
@@ -97,26 +103,50 @@ export function expectedMlDsaSignatureLength(
 }
 
 /**
- * Derive the canonical 20-byte Ethereum address for an ML-DSA public key:
- * `getAddress('0x' + keccak256(publicKey).slice(-40))` (last 20 bytes of
- * `keccak256(raw_pubkey)`).
+ * Derive the canonical 20-byte Ethereum address for a raw FIPS 204 ML-DSA
+ * public key: `getAddress('0x' + keccak256(publicKey).slice(-40))` (last 20
+ * bytes of `keccak256(raw_pubkey)`).
+ *
+ * When `level` is provided, the key must match the exact raw public key length
+ * for that security level (`1312` for ML-DSA-44, `1952` for ML-DSA-65, `2592`
+ * for ML-DSA-87). When omitted, any of those three raw FIPS 204 public key
+ * lengths is accepted.
  */
-export function deriveMlDsaAddress(publicKey: Hex | Uint8Array): Address {
+export function deriveMlDsaAddress(
+  publicKey: Hex | Uint8Array,
+  level?: MlDsaLevel,
+): Address {
+  let byteLength: number
   if (typeof publicKey === 'string') {
     if (!HEX_BYTES_RE.test(publicKey)) {
       throw new Error(
         'ML-DSA public key must be an even-length 0x-prefixed hex string',
       )
     }
-    if (publicKey.length <= 2) {
-      throw new Error('ML-DSA public key must not be empty')
-    }
+    byteLength = (publicKey.length - 2) / 2
   } else if (publicKey instanceof Uint8Array) {
-    if (publicKey.length === 0) {
-      throw new Error('ML-DSA public key must not be empty')
-    }
+    byteLength = publicKey.length
   } else {
     throw new Error('ML-DSA public key must be a hex string or Uint8Array')
+  }
+
+  if (level !== undefined) {
+    assertMlDsaLevel(level)
+    const expectedLength = expectedMlDsaPubkeyLength(level)!
+    if (byteLength !== expectedLength) {
+      throw new Error(
+        `Invalid ML-DSA-${level} public key length: expected ${expectedLength} bytes, got ${byteLength}`,
+      )
+    }
+  } else {
+    if (byteLength === 0) {
+      throw new Error('ML-DSA public key must not be empty')
+    }
+    if (!VALID_ML_DSA_PUBKEY_LENGTHS.has(byteLength)) {
+      throw new Error(
+        `Invalid ML-DSA public key length: expected ${ML_DSA_44_PUBKEY_LEN}, ${ML_DSA_65_PUBKEY_LEN}, or ${ML_DSA_87_PUBKEY_LEN} bytes (raw FIPS 204 public key), got ${byteLength}`,
+      )
+    }
   }
 
   return getAddress(`0x${keccak256(publicKey).slice(-40)}`)
