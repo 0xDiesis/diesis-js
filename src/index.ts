@@ -162,6 +162,63 @@ export type {
   ShieldedPoolState,
 } from './privacy/actions.js'
 
+// Post-quantum (ML-DSA type 0x70 transactions & precompile)
+export {
+  assertMlDsaLevel,
+  decodeMlDsaGetKeyResult,
+  decodeMlDsaHasKeyResult,
+  decodeMlDsaTransaction,
+  decodeMlDsaVerifyResult,
+  deriveMlDsaAddress,
+  encodeMlDsaGetKeyCalldata,
+  encodeMlDsaHasKeyCalldata,
+  encodeMlDsaRegisterKeyCalldata,
+  encodeMlDsaSigningPayload,
+  encodeMlDsaTransaction,
+  encodeMlDsaVerifyCalldata,
+  expectedMlDsaPubkeyLength,
+  expectedMlDsaSignatureLength,
+  hashMlDsaTransaction,
+  isMlDsaLevel,
+  ML_DSA_44_PUBKEY_LEN,
+  ML_DSA_44_SIGNATURE_LEN,
+  ML_DSA_65_PUBKEY_LEN,
+  ML_DSA_65_SIGNATURE_LEN,
+  ML_DSA_87_PUBKEY_LEN,
+  ML_DSA_87_SIGNATURE_LEN,
+  ML_DSA_KEY_SIZES,
+  ML_DSA_LEVELS,
+  ML_DSA_PRECOMPILE_ADDRESS,
+  ML_DSA_PRECOMPILE_GAS,
+  ML_DSA_PRECOMPILE_SELECTORS,
+  ML_DSA_TX_TYPE_ID,
+  mlDsaPublicKeyMode,
+  mlDsaRegisterKeyGas,
+  mlDsaSignatureHash,
+  mlDsaVerifySelector,
+  sendMlDsaTransaction,
+  signatureHash,
+  signMlDsaTransaction,
+  validateMlDsaDeclaredSender,
+  validateMlDsaKeyMaterial,
+} from './pqc/index.js'
+export type {
+  MlDsaAccessList,
+  MlDsaAccessListItem,
+  MlDsaGetKeyResult,
+  MlDsaLevel,
+  MlDsaPublicKeyMode,
+  MlDsaRawTransactionClient,
+  MlDsaSigner,
+  MlDsaTransaction,
+  MlDsaTransactionBase,
+  MlDsaTransactionInput,
+  MlDsaValidationOptions,
+  SignedMlDsaTransaction,
+  SignMlDsaTransactionOptions,
+  UnsignedMlDsaTransaction,
+} from './pqc/index.js'
+
 // Staking
 export { stakingReadActions, stakingWriteActions } from './staking/actions.js'
 export type {

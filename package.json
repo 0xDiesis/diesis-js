@@ -51,6 +51,10 @@
       "import": "./dist/privacy/worker-runtime.js",
       "types": "./dist/privacy/worker-runtime.d.ts"
     },
+    "./pqc": {
+      "import": "./dist/pqc/index.js",
+      "types": "./dist/pqc/index.d.ts"
+    },
     "./abi": {
       "import": "./dist/abi/index.js",
       "types": "./dist/abi/index.d.ts"
