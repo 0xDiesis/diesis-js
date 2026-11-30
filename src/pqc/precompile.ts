@@ -5,6 +5,7 @@ import {
   expectedMlDsaPubkeyLength,
   expectedMlDsaSignatureLength,
   isMlDsaLevel,
+  ML_DSA_KEY_SIZES,
   ML_DSA_PRECOMPILE_GAS,
   ML_DSA_PRECOMPILE_SELECTORS,
   type MlDsaLevel,
@@ -78,6 +79,21 @@ export function mlDsaRegisterKeyGas(level: MlDsaLevel): bigint {
   return (
     ML_DSA_PRECOMPILE_GAS.registerKeyBase +
     ML_DSA_PRECOMPILE_GAS.registerKeyPerByte * pkLen
+  )
+}
+
+/**
+ * Compute the exact precompile gas cost for a non-empty `getKey` (`0x05`)
+ * lookup at the given ML-DSA security level: `(2 + pkLen / 32) * registrySload`.
+ *
+ * Empty lookups (unregistered accounts) cost `ML_DSA_PRECOMPILE_GAS.getKey`
+ * (`2_100n`, 1 cold SLOAD).
+ */
+export function mlDsaGetKeyGas(level: MlDsaLevel): bigint {
+  assertMlDsaLevel(level)
+  return (
+    (2n + BigInt(ML_DSA_KEY_SIZES[level].publicKey) / 32n) *
+    ML_DSA_PRECOMPILE_GAS.registrySload
   )
 }
 

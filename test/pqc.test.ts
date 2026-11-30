@@ -43,6 +43,7 @@ import {
   ML_DSA_PRECOMPILE_GAS,
   ML_DSA_PRECOMPILE_SELECTORS,
   ML_DSA_TX_TYPE_ID,
+  mlDsaGetKeyGas,
   mlDsaPublicKeyMode,
   mlDsaRegisterKeyGas,
   mlDsaSignatureHash,
@@ -1071,9 +1072,11 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
       verify44: 3_000n,
       verify65: 4_500n,
       verify87: 6_500n,
-      registerKeyBase: 30_000n,
-      registerKeyPerByte: 10n,
-      getKey: 5_000n,
+      registrySload: 2_100n,
+      registrySstore: 20_000n,
+      registerKeyBase: 40_000n,
+      registerKeyPerByte: 625n,
+      getKey: 2_100n,
       hasKey: 3_000n,
     })
 
@@ -1081,9 +1084,25 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
     expect(mlDsaVerifySelector(65)).toBe(0x02)
     expect(mlDsaVerifySelector(87)).toBe(0x03)
 
-    expect(mlDsaRegisterKeyGas(44)).toBe(30_000n + 10n * 1312n)
-    expect(mlDsaRegisterKeyGas(65)).toBe(30_000n + 10n * 1952n)
-    expect(mlDsaRegisterKeyGas(87)).toBe(30_000n + 10n * 2592n)
+    expect(mlDsaRegisterKeyGas(44)).toBe(860_000n)
+    expect(mlDsaRegisterKeyGas(65)).toBe(1_260_000n)
+    expect(mlDsaRegisterKeyGas(87)).toBe(1_660_000n)
+    expect(mlDsaRegisterKeyGas(44)).toBe(40_000n + 625n * 1312n)
+    expect(mlDsaRegisterKeyGas(65)).toBe(40_000n + 625n * 1952n)
+    expect(mlDsaRegisterKeyGas(87)).toBe(40_000n + 625n * 2592n)
+    expect(() => mlDsaRegisterKeyGas(99 as MlDsaLevel)).toThrow(
+      /unsupported ml-dsa/i,
+    )
+
+    expect(mlDsaGetKeyGas(44)).toBe(90_300n)
+    expect(mlDsaGetKeyGas(65)).toBe(132_300n)
+    expect(mlDsaGetKeyGas(87)).toBe(174_300n)
+    expect(mlDsaGetKeyGas(44)).toBe((2n + 1312n / 32n) * 2_100n)
+    expect(mlDsaGetKeyGas(65)).toBe((2n + 1952n / 32n) * 2_100n)
+    expect(mlDsaGetKeyGas(87)).toBe((2n + 2592n / 32n) * 2_100n)
+    expect(() => mlDsaGetKeyGas(99 as MlDsaLevel)).toThrow(
+      /unsupported ml-dsa/i,
+    )
   })
 
   it.each([

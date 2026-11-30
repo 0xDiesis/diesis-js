@@ -192,6 +192,7 @@ export {
   ML_DSA_PRECOMPILE_GAS,
   ML_DSA_PRECOMPILE_SELECTORS,
   ML_DSA_TX_TYPE_ID,
+  mlDsaGetKeyGas,
   mlDsaPublicKeyMode,
   mlDsaRegisterKeyGas,
   mlDsaSignatureHash,

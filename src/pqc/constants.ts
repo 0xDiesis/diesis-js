@@ -62,9 +62,11 @@ export const ML_DSA_PRECOMPILE_GAS = {
   verify44: 3_000n,
   verify65: 4_500n,
   verify87: 6_500n,
-  registerKeyBase: 30_000n,
-  registerKeyPerByte: 10n,
-  getKey: 5_000n,
+  registrySload: 2_100n,
+  registrySstore: 20_000n,
+  registerKeyBase: 40_000n,
+  registerKeyPerByte: 625n,
+  getKey: 2_100n,
   hasKey: 3_000n,
 } as const
 

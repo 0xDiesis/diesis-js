@@ -51,6 +51,7 @@ export {
   encodeMlDsaHasKeyCalldata,
   encodeMlDsaRegisterKeyCalldata,
   encodeMlDsaVerifyCalldata,
+  mlDsaGetKeyGas,
   mlDsaRegisterKeyGas,
   mlDsaVerifySelector,
   type MlDsaGetKeyResult,
