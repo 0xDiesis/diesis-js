@@ -661,6 +661,14 @@ export function decodeMlDsaTransaction(
     validateMlDsaKeyMaterial(tx, { requireSignature: true })
   }
 
+  const canonical = concat([
+    ML_DSA_TX_TYPE_HEX,
+    toRlp([...signingFieldsToRlpItems(tx), tx.mlDsaSignature]),
+  ])
+  if (canonical.toLowerCase() !== normalized) {
+    throw new Error('Invalid ML-DSA transaction RLP: non-canonical encoding')
+  }
+
   return tx
 }
 

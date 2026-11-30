@@ -524,6 +524,171 @@ describe('Type 0x70 TxMlDsa negative & tamper rejection', () => {
     expect(() => decodeMlDsaTransaction(`${valid}dead` as Hex)).toThrow(/rlp/i)
   })
 
+  it('rejects non-canonical RLP encodings in decode, hash, and send', async () => {
+    const encodeRlpListRaw = (encodedItems: Hex[]): Hex => {
+      const bodyHex = encodedItems.map((item) => item.slice(2)).join('')
+      const bodyLen = bodyHex.length / 2
+      if (bodyLen <= 55) {
+        const prefix = (0xc0 + bodyLen).toString(16).padStart(2, '0')
+        return `0x${prefix}${bodyHex}` as Hex
+      }
+      const lenHexRaw = bodyLen.toString(16)
+      const lenHex = lenHexRaw.length % 2 === 0 ? lenHexRaw : `0${lenHexRaw}`
+      const prefix = (0xf7 + lenHex.length / 2).toString(16).padStart(2, '0')
+      return `0x${prefix}${lenHex}${bodyHex}` as Hex
+    }
+
+    const rawRlpEncodedTx = (
+      overrides: Record<number, Hex> = {},
+      level: MlDsaLevel = 65,
+    ): Hex => {
+      const tx = boundInlineTx(level)
+      const encodedFields: Hex[] = [
+        toRlp('0x01'), // 0: chainId
+        toRlp('0x2a'), // 1: nonce
+        toRlp('0x3b9aca00'), // 2: maxPriorityFeePerGas
+        toRlp('0x04a817c800'), // 3: maxFeePerGas
+        toRlp('0x5208'), // 4: gasLimit
+        toRlp(tx.to!.toLowerCase() as Hex), // 5: to
+        toRlp('0x0de0b6b3a7640000'), // 6: value
+        toRlp('0xcafe'), // 7: input
+        toRlp([]), // 8: accessList
+        toRlp(tx.sender.toLowerCase() as Hex), // 9: sender
+        toRlp(numberToHex(level)), // 10: mlDsaLevel
+        toRlp(tx.pubkey!), // 11: pubkey
+        toRlp(tx.mlDsaSignature), // 12: mlDsaSignature
+      ]
+      for (const [idx, val] of Object.entries(overrides)) {
+        encodedFields[Number(idx)] = val
+      }
+      return concat(['0x70', encodeRlpListRaw(encodedFields)])
+    }
+
+    // Baseline check: unmodified raw RLP matches canonical encoding and accepts uppercase hex.
+    const canonical65 = encodeMlDsaTransaction(boundInlineTx(65))
+    expect(rawRlpEncodedTx()).toBe(canonical65)
+    expect(
+      decodeMlDsaTransaction(`0x${canonical65.slice(2).toUpperCase()}` as Hex),
+    ).toEqual(decodeMlDsaTransaction(canonical65))
+
+    const nonCanonicalPayloads: Hex[] = [
+      // Non-canonical single-byte string (0x81 0x01 for chainId = 1)
+      rawRlpEncodedTx({ 0: '0x8101' }),
+      // Non-canonical single-byte string (0x81 0x2c for mlDsaLevel = 44)
+      rawRlpEncodedTx({ 10: '0x812c' }, 44),
+      // Non-canonical long length prefix for a short string (0xb8 0x02 0xca 0xfe for input)
+      rawRlpEncodedTx({ 7: '0xb802cafe' }),
+      // Leading zero byte in RLP length prefix (0xb9 0x00 0x38 + 56 bytes for input)
+      rawRlpEncodedTx({ 7: `0xb90038${'aa'.repeat(56)}` as Hex }),
+      // Non-canonical long list prefix for empty accessList (0xf8 0x00 instead of 0xc0)
+      rawRlpEncodedTx({ 8: '0xf800' }),
+    ]
+
+    const sendRawTransaction = vi.fn()
+    const client = { sendRawTransaction }
+
+    for (const payload of nonCanonicalPayloads) {
+      expect(() => decodeMlDsaTransaction(payload)).toThrow(
+        /Invalid ML-DSA transaction RLP/i,
+      )
+      expect(() =>
+        decodeMlDsaTransaction(payload, { validateSender: false }),
+      ).toThrow(/Invalid ML-DSA transaction RLP/i)
+      expect(() => hashMlDsaTransaction(payload)).toThrow(
+        /Invalid ML-DSA transaction RLP/i,
+      )
+      expect(() =>
+        hashMlDsaTransaction(payload, { validateSender: false }),
+      ).toThrow(/Invalid ML-DSA transaction RLP/i)
+      await expect(sendMlDsaTransaction(client, payload)).rejects.toThrow(
+        /Invalid ML-DSA transaction RLP/i,
+      )
+    }
+
+    expect(sendRawTransaction).not.toHaveBeenCalled()
+
+    // Also verify canonical round-trip enforcement independently of peer viem's
+    // fromRlp strictness (e.g., older supported peer viem >= 2.0.0 such as 2.55.10).
+    type RlpTree = Hex | RlpTree[]
+    const permissiveFromRlp = (hex: Hex): RlpTree => {
+      const raw = hex.slice(2)
+      const bytes = new Uint8Array(raw.length / 2)
+      for (let i = 0; i < bytes.length; i++) {
+        bytes[i] = Number.parseInt(raw.slice(i * 2, i * 2 + 2), 16)
+      }
+      const toHexSlice = (start: number, end: number): Hex =>
+        `0x${Array.from(bytes.slice(start, end), (b) => b.toString(16).padStart(2, '0')).join('')}` as Hex
+      const readLen = (offset: number, lenOfLen: number): number => {
+        let len = 0
+        for (let i = 0; i < lenOfLen; i++) {
+          len = len * 256 + bytes[offset + i]!
+        }
+        return len
+      }
+      const parseItem = (offset: number): [RlpTree, number] => {
+        const prefix = bytes[offset]!
+        if (prefix < 0x80) return [toHexSlice(offset, offset + 1), offset + 1]
+        if (prefix <= 0xb7) {
+          const len = prefix - 0x80
+          const start = offset + 1
+          return [toHexSlice(start, start + len), start + len]
+        }
+        if (prefix <= 0xbf) {
+          const lenOfLen = prefix - 0xb7
+          const len = readLen(offset + 1, lenOfLen)
+          const start = offset + 1 + lenOfLen
+          return [toHexSlice(start, start + len), start + len]
+        }
+        const [start, len] =
+          prefix <= 0xf7
+            ? [offset + 1, prefix - 0xc0]
+            : [offset + 1 + (prefix - 0xf7), readLen(offset + 1, prefix - 0xf7)]
+        const end = start + len
+        const items: RlpTree[] = []
+        let cursor = start
+        while (cursor < end) {
+          const [item, next] = parseItem(cursor)
+          items.push(item)
+          cursor = next
+        }
+        return [items, end]
+      }
+      return parseItem(0)[0]
+    }
+
+    vi.resetModules()
+    vi.doMock('viem', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('viem')>()
+      return {
+        ...actual,
+        fromRlp: permissiveFromRlp,
+      }
+    })
+    try {
+      const txModule = await import('../src/pqc/tx.js')
+      for (const payload of nonCanonicalPayloads) {
+        expect(() => txModule.decodeMlDsaTransaction(payload)).toThrow(
+          /Invalid ML-DSA transaction RLP: non-canonical encoding/,
+        )
+        expect(() =>
+          txModule.decodeMlDsaTransaction(payload, { validateSender: false }),
+        ).toThrow(/Invalid ML-DSA transaction RLP: non-canonical encoding/)
+        expect(() => txModule.hashMlDsaTransaction(payload)).toThrow(
+          /Invalid ML-DSA transaction RLP: non-canonical encoding/,
+        )
+        await expect(
+          txModule.sendMlDsaTransaction(client, payload),
+        ).rejects.toThrow(
+          /Invalid ML-DSA transaction RLP: non-canonical encoding/,
+        )
+      }
+      expect(sendRawTransaction).not.toHaveBeenCalled()
+    } finally {
+      vi.doUnmock('viem')
+      vi.resetModules()
+    }
+  })
+
   it('rejects non-canonical RLP integer leading zeros and out-of-range fields', () => {
     // Non-canonical leading zero for nonce=0 (`0x00` instead of `0x`)
     expect(() => decodeMlDsaTransaction(rawRlpTx({ 1: '0x00' }))).toThrow(
