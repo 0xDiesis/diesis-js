@@ -39,6 +39,8 @@ import type {
   FillEstimate,
   MarkPrice,
   PositionCollateralCapability,
+  PerpMarginMode,
+  PerpMarginModeRead,
   IndexedResponse,
   PriceLevel,
   FeeEpochStatus,
@@ -179,6 +181,11 @@ export type ExchangePublicActions = {
       user: Address
       marketId: Hex
     }) => Promise<CanonicalPerpPosition | null>
+    getPerpMarginMode: (params: {
+      user: Address
+      marketId: Hex
+      orderId?: Hex
+    }) => Promise<PerpMarginModeRead>
     getOpeningAuction: (params: {
       marketId: Hex
     }) => Promise<OpeningAuctionSummary>
@@ -350,6 +357,50 @@ function market(value: unknown, requirePricing = false): MarketInfo {
   return {
     ...decoded,
     ...decodeMarketPricingMetadata(row, decoded, requirePricing),
+    ...(row.isolated_risk_policy_revision === undefined
+      ? {}
+      : {
+          isolatedRiskPolicyRevision: isolatedRiskRevision(
+            row.isolated_risk_policy_revision,
+          ),
+        }),
+  }
+}
+
+function isolatedRiskRevision(value: unknown): 1 {
+  if (value !== 1) throw new Error('unsupported isolated risk policy revision')
+  return value
+}
+
+function perpMarginMode(value: unknown): PerpMarginMode {
+  if (value !== 'cross' && value !== 'isolated')
+    throw new Error('invalid canonical perpetual margin mode')
+  return value
+}
+
+function perpMarginModeRead(value: unknown): PerpMarginModeRead {
+  const row = object(value, 'perpetual margin mode')
+  const isolatedRiskPolicyRevision = nullable(isolatedRiskRevision)(
+    row.isolatedRiskPolicyRevision,
+  )
+  const marginMode = nullable(perpMarginMode)(row.marginMode)
+  if (marginMode === 'isolated' && isolatedRiskPolicyRevision !== 1)
+    throw new Error('isolated position or order without an active risk policy')
+  return { isolatedRiskPolicyRevision, marginMode }
+}
+
+function positionMarginMetadata(row: Record<string, unknown>) {
+  const marginMode =
+    row.marginMode == null ? row.marginMode : perpMarginMode(row.marginMode)
+  const riskPolicyRevision =
+    row.riskPolicyRevision == null
+      ? row.riskPolicyRevision
+      : isolatedRiskRevision(row.riskPolicyRevision)
+  if ((marginMode === 'isolated') !== (riskPolicyRevision === 1))
+    throw new Error('perpetual margin mode and risk policy revision disagree')
+  return {
+    ...(marginMode === undefined ? {} : { marginMode }),
+    ...(riskPolicyRevision === undefined ? {} : { riskPolicyRevision }),
   }
 }
 function tradingAccount(value: unknown): TradingAccount {
@@ -424,6 +475,7 @@ function collateralCapability(value: unknown): PositionCollateralCapability {
     side: row.side === null ? null : side(row.side),
     size: decimal(row.size, 'size'),
     currentClaim: decimal(row.currentClaim, 'currentClaim'),
+    ...positionMarginMetadata(row),
     addableCollateral: decimal(row.addableCollateral, 'addableCollateral'),
     withdrawableCollateral: decimal(
       row.withdrawableCollateral,
@@ -591,7 +643,9 @@ const perpProtection = shape<PerpProtectionInfo>({
   target: uint256,
   backstopCollateral: uint256,
 })
-const perpPosition = shape<CanonicalPerpPosition>({
+const perpPositionFields = shape<
+  Omit<CanonicalPerpPosition, 'marginMode' | 'riskPolicyRevision'>
+>({
   user: address,
   marketId: hash,
   side,
@@ -601,6 +655,17 @@ const perpPosition = shape<CanonicalPerpPosition>({
   priceIndex: uint256,
   fundingIndex: uint256,
 })
+function perpPosition(value: unknown): CanonicalPerpPosition {
+  const row = object(value, 'perpetual position')
+  const metadata = positionMarginMetadata(row)
+  return {
+    ...perpPositionFields(value),
+    ...(metadata.marginMode == null ? {} : { marginMode: metadata.marginMode }),
+    ...(metadata.riskPolicyRevision == null
+      ? {}
+      : { riskPolicyRevision: metadata.riskPolicyRevision }),
+  }
+}
 const openingAuction = shape<OpeningAuctionSummary>({
   marketId: hash,
   startBlock: uint64,
@@ -941,6 +1006,16 @@ export function exchangePublicActions<
           await request('exchange_getPerpPosition', [
             address(params.user),
             marketId(params.marketId),
+          ]),
+        ),
+      getPerpMarginMode: async (params) =>
+        perpMarginModeRead(
+          await request('exchange_getPerpMarginMode', [
+            address(params.user),
+            marketId(params.marketId),
+            ...(params.orderId === undefined
+              ? []
+              : [fixedHex(params.orderId, 32, 'orderId')]),
           ]),
         ),
       getOpeningAuction: async (params) =>

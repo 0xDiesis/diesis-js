@@ -47,6 +47,7 @@ export interface MarketInfo {
   pricingVersion?: 0 | 1
   priceDenominator?: bigint
   quantityUnit?: 'baseAtoms'
+  isolatedRiskPolicyRevision?: 1
 }
 export interface TradingAccount {
   user: Address
@@ -112,9 +113,20 @@ export type PositionCollateralCapability = {
   side: number | null
   size: string | null
   currentClaim: string | null
+  marginMode?: PerpMarginMode | null
+  riskPolicyRevision?: 1 | null
   addableCollateral: string | null
   withdrawableCollateral: string | null
   unavailableReason: string | null
+}
+
+/** Clearing mode for canonical perpetual positions and resting orders. */
+export type PerpMarginMode = 'cross' | 'isolated'
+
+/** Installed isolated tier and any mode locked by the owner's live state. */
+export interface PerpMarginModeRead {
+  isolatedRiskPolicyRevision: 1 | null
+  marginMode: PerpMarginMode | null
 }
 
 /** Canonical anchor retained after exact quantity decoding. */
@@ -325,6 +337,8 @@ export interface CanonicalPerpPosition {
   size: bigint
   storedClaim: bigint
   currentClaim: bigint
+  marginMode?: PerpMarginMode
+  riskPolicyRevision?: 1
   priceIndex: bigint
   fundingIndex: bigint
 }

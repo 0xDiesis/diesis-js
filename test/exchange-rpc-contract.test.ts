@@ -445,6 +445,42 @@ describe('native exchange RPC contracts', () => {
       ).rejects.toThrow()
     }
   })
+  it('reads the margin locked by a canonical position or resting perpetual order', async () => {
+    const mode = { isolatedRiskPolicyRevision: 1, marginMode: 'isolated' }
+    const order = rpc(mode)
+    await expect(
+      order.exchange.getPerpMarginMode({ user, marketId, orderId: marketId }),
+    ).resolves.toEqual(mode)
+    expect(order.requests[0]).toMatchObject({
+      method: 'exchange_getPerpMarginMode',
+      params: [user, marketId, marketId],
+    })
+    const position = {
+      user,
+      marketId,
+      side: 0,
+      size: '0x4',
+      storedClaim: '0x8',
+      currentClaim: '0x9',
+      priceIndex: '0x12',
+      fundingIndex: '0x10',
+      marginMode: 'isolated',
+      riskPolicyRevision: 1,
+    }
+    await expect(
+      rpc(position).exchange.getPerpPosition({ user, marketId }),
+    ).resolves.toMatchObject({
+      currentClaim: 9n,
+      marginMode: 'isolated',
+      riskPolicyRevision: 1,
+    })
+    await expect(
+      rpc({ ...position, riskPolicyRevision: null }).exchange.getPerpPosition({
+        user,
+        marketId,
+      }),
+    ).rejects.toThrow('risk policy revision disagree')
+  })
   it('rejects malformed envelopes, unsafe JSON integers, and overflowing widths', async () => {
     for (const value of [
       book,

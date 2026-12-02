@@ -48,6 +48,7 @@ export const ExchangeReasonCode = {
   DuplicateClientOrderId: 0x0012,
   CapacityExceeded: 0x0013,
   PerpetualV2Inactive: 0x0014,
+  UnsupportedMarginMode: 0x0015,
 } as const
 
 const RESULT_DOMAIN = new TextEncoder().encode(
