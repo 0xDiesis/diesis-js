@@ -105,10 +105,20 @@ export function decodeMarketPricingMetadata(
     decimal(row.lot_size),
   )
   if (decimal(row.tick_size) !== market.tickSize) invalid()
-  if (pricing.pricingVersion === 1 && market.marketType !== 0) invalid()
+  if (
+    pricing.pricingVersion === 1 &&
+    market.marketType === 1 &&
+    row.isolated_risk_policy_revision !== 1
+  )
+    invalid()
   const expectedId =
     pricing.pricingVersion === 1
-      ? derivePricedMarketId(market.baseToken, market.quoteToken, 0, pricing)
+      ? derivePricedMarketId(
+          market.baseToken,
+          market.quoteToken,
+          market.marketType,
+          pricing,
+        )
       : deriveLegacyMarketId(
           market.baseToken,
           market.quoteToken,
@@ -135,6 +145,9 @@ export function assertMarketPricingObservation(
     'pricing_version',
     'price_denominator',
     'quantity_unit',
+    ...(decoded.data.isolatedRiskPolicyRevision === undefined
+      ? []
+      : ['isolated_risk_policy_revision']),
   ])
   if (decoded.data.marketId.toLowerCase() !== query.marketId.toLowerCase())
     invalid()

@@ -37,7 +37,7 @@ export interface RuntimeCapabilities {
   checkpointReplayMode: string
   blockSequentialFallbackTotal: number
   spotPricingVersions?: readonly (0 | 1)[]
-  perpetualPricingVersions?: readonly 0[]
+  perpetualPricingVersions?: readonly (0 | 1)[]
 }
 /** Node 44bed pipeline_status.rs: serde camelCase, JSON integer fields. */
 export interface PipelineStatus {

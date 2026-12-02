@@ -968,8 +968,8 @@ describe('signed DXA2 pricing version', () => {
   })
 
   it.each(['place', 'replacement'] as const)(
-    'refuses perpetual %s pricing V1 before transaction preparation or signing',
-    (kind) => {
+    'signs perpetual %s with its explicit pricing flag and canonical book address',
+    async (kind) => {
       const action =
         kind === 'place'
           ? { ...place(), pricingVersion: 1 as const }
@@ -978,32 +978,34 @@ describe('signed DXA2 pricing version', () => {
         atomicity: 'atomicAll',
         actions: [action],
       }
-      // The shared codec does not authorize the perpetual execution profile.
-      expect(encodeExchangeActionBatch(batch)).toMatch(/^0x44584132/)
-      expect(() =>
-        prepareExchangeActionsTransaction({ book: 'perpetual', batch }),
-      ).toThrow('Pricing version 1 is unsupported for perpetual execution')
-      let signatures = 0
+      const prepared = prepareExchangeActionsTransaction({
+        book: 'perpetual',
+        batch,
+      })
+      const encoded = encodeExchangeActionBatch(batch)
+      expect(prepared.data).toContain(encoded.slice(2))
+      expect(prepared.to.toLowerCase()).toBe(
+        '0xd1e5150000000000000000000000000000009e29',
+      )
+      let signedData: Hex | undefined
       const account = {
-        signTransaction: async () => {
-          signatures += 1
+        signTransaction: async (transaction: { data?: Hex }) => {
+          signedData = transaction.data
           return '0x00' as Hex
         },
       }
-      expect(() =>
-        signExchangeActionsTransaction(account, {
-          book: 'perpetual',
-          batch,
-          transaction: {
-            chainId: 1980,
-            nonce: 7,
-            gas: 500_000n,
-            maxFeePerGas: 100n,
-            maxPriorityFeePerGas: 1n,
-          },
-        }),
-      ).toThrow('Pricing version 1 is unsupported for perpetual execution')
-      expect(signatures).toBe(0)
+      await signExchangeActionsTransaction(account, {
+        book: 'perpetual',
+        batch,
+        transaction: {
+          chainId: 1980,
+          nonce: 7,
+          gas: 500_000n,
+          maxFeePerGas: 100n,
+          maxPriorityFeePerGas: 1n,
+        },
+      })
+      expect(signedData).toBe(prepared.data)
     },
   )
 

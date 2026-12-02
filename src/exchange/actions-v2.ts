@@ -1409,19 +1409,6 @@ export function prepareExchangeActionsTransaction(parameters: {
   batch: ExchangeActionBatch
 }): { to: Address; data: Hex; value: 0n } {
   const encodedActions = encodeExchangeActionBatch(parameters.batch)
-  // Pricing V1 changes spot settlement only. Perpetual margin, PnL and funding
-  // retain their legacy units and cannot admit this flag.
-  if (
-    parameters.book === 'perpetual' &&
-    parameters.batch.actions.some(
-      (action) =>
-        (action.kind === 'place' && action.pricingVersion === 1) ||
-        (action.kind === 'cancelReplace' &&
-          action.replacementPricingVersion === 1),
-    )
-  ) {
-    throw new Error('Pricing version 1 is unsupported for perpetual execution')
-  }
   let to: Address
   if (parameters.book === 'spot') to = DIESIS_SPOT_BOOK
   else if (parameters.book === 'perpetual') to = DIESIS_PERPS_BOOK

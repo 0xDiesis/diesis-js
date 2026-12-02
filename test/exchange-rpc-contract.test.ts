@@ -187,6 +187,41 @@ describe('native exchange RPC contracts', () => {
     ])
   })
 
+  it('requires revision 1 in anchored priced perpetual market metadata', async () => {
+    const priceDenominator = 10n
+    const id = derivePricedMarketId(user, token, 1, {
+      pricingVersion: 1,
+      priceDenominator,
+    })
+    const raw = {
+      ...pricedMarket(priceDenominator),
+      market_id: id,
+      market_type: 1,
+      isolated_risk_policy_revision: 1,
+    }
+    const read = (data: unknown) =>
+      rpc({ ...anchor, data }).exchange.getMarketPricing({
+        marketId: id,
+        blockHash,
+      })
+    await expect(read(raw)).resolves.toMatchObject({
+      blockHash,
+      data: {
+        marketId: id,
+        marketType: 1,
+        priceDenominator,
+        isolatedRiskPolicyRevision: 1,
+      },
+    })
+    await expect(
+      read({ ...raw, isolated_risk_policy_revision: undefined }),
+    ).rejects.toThrow()
+    await expect(
+      read({ ...raw, isolated_risk_policy_revision: 2 }),
+    ).rejects.toThrow()
+    await expect(read({ ...raw, market_type: 0 })).rejects.toThrow()
+  })
+
   it('does not return another valid market for a single-market request', async () => {
     await expect(
       rpc(pricedMarket()).exchange.getMarket({ marketId }),

@@ -4,6 +4,10 @@ import {
   IDiesisPerpDeployAbi,
 } from '../abi/index.js'
 import * as addresses from '../addresses.js'
+import {
+  derivePricedMarketId,
+  validateMarketPricing,
+} from './market-pricing.js'
 import type {
   IDiesisIssuanceAuctionBidPerpListingV1Params,
   IDiesisPerpDeployInitializePerpMarketV1Params,
@@ -15,6 +19,7 @@ import {
   encodePacked,
   isAddress,
   keccak256,
+  parseAbi,
   stringToHex,
   type Address,
   type Chain,
@@ -32,6 +37,13 @@ export const PERP_OPERATOR_BOND_VALUE = 50_000n * 10n ** 18n
 const UINT64_MAX = (1n << 64n) - 1n
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000'
 const ZERO_HASH = `0x${'00'.repeat(32)}`
+const PRICED_LISTING_ABI = parseAbi([
+  'function bidPerpListingV2((bytes32 marketId, address baseAsset, address quoteAsset, bytes32 evidenceHash, uint8 pricingVersion, uint64 priceDenominator) registration)',
+  'function getPerpRegistrationPricingV2(bytes32 marketId) view returns (uint8 pricingVersion, uint64 priceDenominator)',
+])
+const PRICED_INITIALIZATION_ABI = parseAbi([
+  'function initializePerpMarketV3(address baseToken, address quoteToken, uint64 tickSize, uint64 lotSize, uint64 priceDenominator, uint256 maxOpenInterest, uint256 initialMark, (uint64 revision, uint16 backstopTopupBps, (uint64 maxNotional, uint8 maxLeverage, uint16 maintenanceMarginBps)[] tiers) policy, (uint64 epoch, uint8 threshold, address[] signers) keyset) returns (bytes32 marketId)',
+])
 
 export interface UnpricedPerpDeploymentEvidence {
   sourceList: Hex
@@ -51,6 +63,136 @@ export type InitializeBasicPerpMarketParams =
   IDiesisPerpDeployInitializePerpMarketV1Params
 export type InitializePolicyPerpMarketParams =
   IDiesisPerpDeployInitializePerpMarketV2Params
+export type InitializePricedPerpMarketParams =
+  InitializePolicyPerpMarketParams & {
+    priceDenominator: bigint
+  }
+export type PricedPerpRegistration = UnpricedPerpRegistration & {
+  pricingVersion: 1
+  priceDenominator: bigint
+}
+
+/** Deployment commitment to the oracle units and ordered source registry. */
+export function encodePricedPerpOracleSources(params: {
+  baseDecimals: number
+  priceDenominator: bigint
+  tickSize: bigint
+  sourceSetHash: Hex
+}): Hex {
+  const { baseDecimals, priceDenominator, tickSize, sourceSetHash } = params
+  validateMarketPricing({ pricingVersion: 1, priceDenominator })
+  commitment(sourceSetHash, 'sourceSetHash')
+  if (
+    !Number.isInteger(baseDecimals) ||
+    baseDecimals < 0 ||
+    baseDecimals > 38 ||
+    typeof tickSize !== 'bigint' ||
+    tickSize <= 0n ||
+    tickSize > UINT64_MAX
+  )
+    throw new Error('Invalid priced perpetual oracle grid')
+  return encodePacked(
+    ['uint8', 'uint8', 'uint64', 'uint64', 'bytes32'],
+    [1, baseDecimals, priceDenominator, tickSize, sourceSetHash],
+  )
+}
+
+/** Immutable evidence hash accepted by the priced listing and deployment. */
+export function computePricedPerpDeploymentEvidence(
+  input: UnpricedPerpDeploymentEvidence & {
+    marketId: Hex
+    priceDenominator: bigint
+  },
+): Hex {
+  commitment(input.marketId, 'marketId')
+  evidence(input)
+  validateMarketPricing({
+    pricingVersion: 1,
+    priceDenominator: input.priceDenominator,
+  })
+  bytes(input.sourceList, 'sourceList', 50)
+  if (
+    input.sourceList.slice(2, 4) !== '01' ||
+    BigInt(`0x${input.sourceList.slice(6, 22)}`) !== input.priceDenominator
+  )
+    throw new Error(
+      'Oracle sources do not commit to the listing price denominator',
+    )
+  return keccak256(
+    encodePacked(
+      ['string', 'bytes32', 'uint8', 'uint64', 'bytes32', 'bytes32', 'bytes32'],
+      [
+        'DiesisPerpDeploy.V2.DeploymentEvidence',
+        input.marketId,
+        1,
+        input.priceDenominator,
+        keccak256(input.sourceList),
+        keccak256(input.metadata),
+        keccak256(input.signatures),
+      ],
+    ),
+  )
+}
+
+/** Digest stored by the canonical priced perpetual auction. */
+export function computePricedPerpRegistrationDigest(
+  registration: PricedPerpRegistration,
+): Hex {
+  const {
+    marketId,
+    baseAsset,
+    quoteAsset,
+    evidenceHash,
+    pricingVersion,
+    priceDenominator,
+  } = registration
+  assets(baseAsset, quoteAsset)
+  commitment(evidenceHash, 'evidenceHash')
+  const expected = derivePricedMarketId(baseAsset, quoteAsset, 1, {
+    pricingVersion,
+    priceDenominator,
+  })
+  if (marketId.toLowerCase() !== expected.toLowerCase())
+    throw new Error(
+      'Priced perpetual registration does not match the market identity',
+    )
+  return keccak256(
+    encodePacked(
+      ['string', 'bytes32', 'address', 'address', 'bytes32', 'uint8', 'uint64'],
+      [
+        'DiesisIssuanceAuction.PerpRegistrationV2',
+        marketId,
+        baseAsset,
+        quoteAsset,
+        evidenceHash,
+        pricingVersion,
+        priceDenominator,
+      ],
+    ),
+  )
+}
+
+/** Read a listing's price definition after it has been recorded. */
+export async function getPerpRegistrationPricing(
+  client: PerpLifecycleReader,
+  marketId: Hex,
+): Promise<readonly [number, bigint]> {
+  commitment(marketId, 'marketId')
+  const result = await client.readContract({
+    address: addresses.DIESIS_ISSUANCE_AUCTION,
+    abi: PRICED_LISTING_ABI,
+    functionName: 'getPerpRegistrationPricingV2',
+    args: [marketId],
+    blockTag: 'finalized',
+  })
+  if (result[0] !== 0 && result[0] !== 1)
+    throw new Error('Unknown listing price version')
+  validateMarketPricing({
+    pricingVersion: result[0],
+    priceDenominator: result[1],
+  })
+  return result
+}
 
 export type PerpLifecycleReader = Pick<
   PublicClient,
@@ -395,6 +537,63 @@ export function createPerpLifecycle({
   }
 
   return {
+    async bidPricedPerpListing(
+      registration: PricedPerpRegistration,
+    ): Promise<Hash> {
+      computePricedPerpRegistrationDigest(registration)
+      return submit(
+        addresses.DIESIS_ISSUANCE_AUCTION,
+        encodeFunctionData({
+          abi: PRICED_LISTING_ABI,
+          functionName: 'bidPerpListingV2',
+          args: [registration],
+        }),
+      )
+    },
+    async initializePricedPerpMarket(
+      params: InitializePricedPerpMarketParams,
+    ): Promise<Hash> {
+      const {
+        baseToken,
+        quoteToken,
+        tickSize,
+        lotSize,
+        priceDenominator,
+        maxOpenInterest,
+        initialMark,
+        policy,
+        keyset,
+      } = params
+      validateMarketPricing({ pricingVersion: 1, priceDenominator }, lotSize)
+      if (
+        typeof maxOpenInterest !== 'bigint' ||
+        maxOpenInterest <= 0n ||
+        maxOpenInterest % lotSize
+      )
+        throw new Error('Open interest capacity must contain whole raw lots')
+      initialization({
+        ...params,
+        maxOpenInterest: maxOpenInterest / priceDenominator,
+      })
+      return submit(
+        addresses.DIESIS_PERP_DEPLOY,
+        encodeFunctionData({
+          abi: PRICED_INITIALIZATION_ABI,
+          functionName: 'initializePerpMarketV3',
+          args: [
+            baseToken,
+            quoteToken,
+            tickSize,
+            lotSize,
+            priceDenominator,
+            maxOpenInterest,
+            initialMark,
+            policy,
+            keyset,
+          ],
+        }),
+      )
+    },
     async bidUnpricedPerpListing({
       registration,
     }: {
