@@ -23,9 +23,11 @@ import {
   deriveMlDsaAddress,
   encodeMlDsaBindHybridKeyCalldata,
   encodeMlDsaGetHybridKeyCalldata,
+  encodeMlDsaGetHybridKeyRotationsCalldata,
   encodeMlDsaGetKeyCalldata,
   encodeMlDsaHasKeyCalldata,
   encodeMlDsaRegisterKeyCalldata,
+  encodeMlDsaRotateHybridKeyCalldata,
   encodeMlDsaSigningPayload,
   encodeMlDsaTransaction,
   encodeMlDsaVerifyCalldata,
@@ -33,6 +35,7 @@ import {
   expectedMlDsaSignatureLength,
   hashMlDsaTransaction,
   hybridKeyBindDigest,
+  hybridKeyRotationDigest,
   isMlDsaLevel,
   ML_DSA_44_PUBKEY_LEN,
   ML_DSA_44_SIGNATURE_LEN,
@@ -51,6 +54,7 @@ import {
   mlDsaGetKeyGas,
   mlDsaPublicKeyMode,
   mlDsaRegisterKeyGas,
+  mlDsaRotateHybridKeyGas,
   mlDsaSignatureHash,
   mlDsaVerifyGas,
   mlDsaVerifySelector,
@@ -1075,6 +1079,8 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
       hasKey: 0x06,
       bindHybridKey: 0x07,
       getHybridKey: 0x08,
+      rotateHybridKey: 0x09,
+      getHybridKeyRotations: 0x0a,
     })
     expect(ML_DSA_HYBRID_KEY_BIND_DOMAIN).toBe('DIESIS_HYBRID_KEY_BIND_V1')
     expect(new TextEncoder().encode(ML_DSA_HYBRID_KEY_BIND_DOMAIN).length).toBe(
@@ -1258,6 +1264,53 @@ describe('ML-DSA precompile (0x...0300) calldata & result codecs', () => {
         getAddress('0x0000000000000000000000000000000000000001'),
       ),
     ).not.toBe(expected1980Ec)
+  })
+
+  it('encodes hybrid key rotation as the node does', () => {
+    const rotation = {
+      chainId: 1980,
+      caller: getAddress(`0x${'11'.repeat(20)}`),
+      rotations: 2n,
+      currentPublicKey: new Uint8Array(1952).fill(0xaa),
+      newLevel: 87 as const,
+      newPublicKey: new Uint8Array(2592).fill(0xbb),
+    }
+    expect(hybridKeyRotationDigest(rotation)).toBe(
+      '0xe37a32966f5e0472d74cbe324e5ca7ffa7b5732731e70a5e7bcf538fd63c9aa2',
+    )
+    expect(() =>
+      hybridKeyRotationDigest({
+        ...rotation,
+        currentPublicKey: new Uint8Array(1951),
+      }),
+    ).toThrow(/not an ML-DSA public key/)
+
+    expect(mlDsaRotateHybridKeyGas(65, 87)).toBe(1_825_400n)
+    expect(mlDsaRotateHybridKeyGas(87, 65)).toBe(1_867_400n)
+
+    const signature = new Uint8Array(4627)
+    const approval = new Uint8Array(3309)
+    const calldata = encodeMlDsaRotateHybridKeyCalldata(
+      87,
+      rotation.newPublicKey,
+      signature,
+      65,
+      approval,
+    )
+    expect(calldata.slice(0, 6)).toBe('0x0957')
+    expect((calldata.length - 2) / 2).toBe(2 + 2592 + 4627 + 3309)
+    expect(() =>
+      encodeMlDsaRotateHybridKeyCalldata(
+        87,
+        rotation.newPublicKey,
+        signature,
+        65,
+        signature,
+      ),
+    ).toThrow(/approval/)
+    expect(encodeMlDsaGetHybridKeyRotationsCalldata(rotation.caller)).toBe(
+      `0x0a${'11'.repeat(20)}`,
+    )
   })
 
   it('rejects out-of-range chainId and invalid caller in hybridKeyBindDigest', () => {

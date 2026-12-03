@@ -17,6 +17,7 @@ import {
   expectedMlDsaSignatureLength,
   isMlDsaLevel,
   ML_DSA_HYBRID_KEY_BIND_DOMAIN,
+  ML_DSA_HYBRID_KEY_ROTATE_DOMAIN,
   ML_DSA_KEY_SIZES,
   ML_DSA_PRECOMPILE_GAS,
   ML_DSA_PRECOMPILE_SELECTORS,
@@ -158,6 +159,28 @@ export function mlDsaRegisterKeyGas(level: MlDsaLevel): bigint {
  */
 export function mlDsaBindHybridKeyGas(level: MlDsaLevel): bigint {
   return mlDsaVerifyGas(level) + mlDsaRegisterKeyGas(level)
+}
+
+/**
+ * Compute the exact precompile gas cost for `rotateHybridKey` (`0x09`) from a
+ * bound key of `currentLevel` to a new key of `newLevel`: both verifications,
+ * reading the bound key, the larger key's write, and the rotation count's read
+ * and write.
+ */
+export function mlDsaRotateHybridKeyGas(
+  currentLevel: MlDsaLevel,
+  newLevel: MlDsaLevel,
+): bigint {
+  const currentWrite = mlDsaRegisterKeyGas(currentLevel)
+  const newWrite = mlDsaRegisterKeyGas(newLevel)
+  return (
+    mlDsaGetKeyGas(currentLevel) +
+    ML_DSA_PRECOMPILE_GAS.registrySload +
+    mlDsaVerifyGas(currentLevel) +
+    mlDsaVerifyGas(newLevel) +
+    (currentWrite > newWrite ? currentWrite : newWrite) +
+    ML_DSA_PRECOMPILE_GAS.registrySstore
+  )
 }
 
 /**
@@ -414,6 +437,112 @@ export function encodeMlDsaGetHybridKeyCalldata(account: Address): Hex {
   return concat([
     numberToHex(ML_DSA_PRECOMPILE_SELECTORS.getHybridKey, { size: 1 }),
     normalized.toLowerCase() as Hex,
+  ])
+}
+
+/** The key change that the bound key and the new key both sign in `rotateHybridKey` (`0x09`). */
+export interface HybridKeyRotation {
+  chainId: number | bigint
+  /** Account whose bound key changes; it must send the call. */
+  caller: Address
+  /** The account's count from `getHybridKeyRotations` (`0x0a`) before this rotation. */
+  rotations: number | bigint
+  /** The key bound now, as `getHybridKey` (`0x08`) returns it. */
+  currentPublicKey: Hex | Uint8Array
+  newLevel: MlDsaLevel
+  newPublicKey: Hex | Uint8Array
+}
+
+/**
+ * Compute the digest that the bound key and the new key both sign in
+ * `rotateHybridKey` (`0x09`):
+ * `keccak256("DIESIS_HYBRID_KEY_ROTATE" || uint64_be(chainId) || caller[20] ||
+ * uint64_be(rotations) || keccak256(currentPublicKey) || newLevel[1] ||
+ * keccak256(newPublicKey))`.
+ */
+export function hybridKeyRotationDigest(rotation: HybridKeyRotation): Hex {
+  const { newLevel } = rotation
+  assertMlDsaLevel(newLevel)
+  const current = rotation.currentPublicKey
+  const currentHex =
+    current instanceof Uint8Array ? bytesToHex(current) : current
+  const currentLen = (currentHex.length - 2) / 2
+  if (
+    !HEX_BYTES_RE.test(currentHex) ||
+    !Object.values(ML_DSA_KEY_SIZES).some(
+      (size) => size.publicKey === currentLen,
+    )
+  ) {
+    throw new Error('ML-DSA currentPublicKey is not an ML-DSA public key')
+  }
+  return keccak256(
+    concat([
+      stringToBytes(ML_DSA_HYBRID_KEY_ROTATE_DOMAIN),
+      toBytes(assertUint64(rotation.chainId, 'chainId'), { size: 8 }),
+      toBytes(assertAddress(rotation.caller, 'caller')),
+      toBytes(assertUint64(rotation.rotations, 'rotations'), { size: 8 }),
+      toBytes(keccak256(currentHex)),
+      new Uint8Array([newLevel]),
+      toBytes(
+        keccak256(
+          assertExactBytesInput(
+            rotation.newPublicKey,
+            expectedMlDsaPubkeyLength(newLevel)!,
+            `ML-DSA-${newLevel} public key`,
+          ),
+        ),
+      ),
+    ]),
+  )
+}
+
+/**
+ * Encode raw calldata for the ML-DSA precompile `rotateHybridKey` (`0x09`) selector:
+ * `0x09 || newLevel[1] || newPublicKey[pkLen] || newSignature[sigLen] || approval`.
+ *
+ * The new key and the bound key both sign {@link hybridKeyRotationDigest}; `approval` is the
+ * bound key's signature. The call returns the account's new rotation count as a `uint256`.
+ */
+export function encodeMlDsaRotateHybridKeyCalldata(
+  newLevel: MlDsaLevel,
+  newPublicKey: Hex | Uint8Array,
+  newSignature: Hex | Uint8Array,
+  currentLevel: MlDsaLevel,
+  approval: Hex | Uint8Array,
+): Hex {
+  assertMlDsaLevel(newLevel)
+  assertMlDsaLevel(currentLevel)
+  return concat([
+    numberToHex(ML_DSA_PRECOMPILE_SELECTORS.rotateHybridKey, { size: 1 }),
+    numberToHex(newLevel, { size: 1 }),
+    assertExactBytesInput(
+      newPublicKey,
+      expectedMlDsaPubkeyLength(newLevel)!,
+      `ML-DSA-${newLevel} public key`,
+    ),
+    assertExactBytesInput(
+      newSignature,
+      expectedMlDsaSignatureLength(newLevel)!,
+      `ML-DSA-${newLevel} signature`,
+    ),
+    assertExactBytesInput(
+      approval,
+      expectedMlDsaSignatureLength(currentLevel)!,
+      `ML-DSA-${currentLevel} approval`,
+    ),
+  ])
+}
+
+/**
+ * Encode raw calldata for the ML-DSA precompile `getHybridKeyRotations` (`0x0a`) selector:
+ * `0x0a || account[20]` (21 bytes). It returns the count as a `uint256`.
+ */
+export function encodeMlDsaGetHybridKeyRotationsCalldata(
+  account: Address,
+): Hex {
+  return concat([
+    numberToHex(ML_DSA_PRECOMPILE_SELECTORS.getHybridKeyRotations, { size: 1 }),
+    assertAddress(account, 'account').toLowerCase() as Hex,
   ])
 }
 

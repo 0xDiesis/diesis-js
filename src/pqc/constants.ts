@@ -55,13 +55,20 @@ export const ML_DSA_PRECOMPILE_SELECTORS = {
   registerKey: 0x04,
   getKey: 0x05,
   hasKey: 0x06,
+  /** An account binds once; after that only `rotateHybridKey` changes its key. */
   bindHybridKey: 0x07,
   getHybridKey: 0x08,
+  rotateHybridKey: 0x09,
+  getHybridKeyRotations: 0x0a,
 } as const
 
 /** Domain separation prefix for `bindHybridKey` (`0x07`) Proof-of-Possession signatures (25 ASCII bytes). */
 export const ML_DSA_HYBRID_KEY_BIND_DOMAIN =
   'DIESIS_HYBRID_KEY_BIND_V1' as const
+
+/** Domain separation prefix for `rotateHybridKey` (`0x09`) signatures (24 ASCII bytes). */
+export const ML_DSA_HYBRID_KEY_ROTATE_DOMAIN =
+  'DIESIS_HYBRID_KEY_ROTATE' as const
 
 /** Fixed gas schedule constants for the ML-DSA precompile (`0x...0300`). */
 export const ML_DSA_PRECOMPILE_GAS = {
