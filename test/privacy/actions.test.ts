@@ -17,18 +17,18 @@ describe('fixed privacy transaction calldata', () => {
   it('encodes a deposit with one exact encrypted note', () => {
     const data = encodeDepositShieldedV1({
       commitment: bytes32(1),
-      encryptedNote: bytes(169),
+      encryptedNote: bytes(1257),
     })
     expect(decodeFunctionData({ abi: DiesisShieldedPoolAbi, data })).toEqual({
       functionName: 'deposit',
-      args: [bytes32(1), bytes(169)],
+      args: [bytes32(1), bytes(1257)],
     })
     expect(() =>
       encodeDepositShieldedV1({
         commitment: bytes32(1),
-        encryptedNote: bytes(168),
+        encryptedNote: bytes(1256),
       }),
-    ).toThrow(/169 bytes/)
+    ).toThrow(/1257 bytes/)
   })
 
   it('encodes fixed two-slot transfers and rejects inactive-slot confusion', () => {
@@ -38,7 +38,7 @@ describe('fixed privacy transaction calldata', () => {
       nullifiers: [bytes32(2), bytes32(0)],
       commitments: [bytes32(3), bytes32(0)],
       activeCount: 1,
-      encryptedOutputs: bytes(169),
+      encryptedOutputs: bytes(1257),
     })
     expect(decodeFunctionData({ abi: DiesisShieldedPoolAbi, data })).toEqual({
       functionName: 'transact',
@@ -48,7 +48,7 @@ describe('fixed privacy transaction calldata', () => {
         [bytes32(2), bytes32(0)],
         [bytes32(3), bytes32(0)],
         1,
-        bytes(169),
+        bytes(1257),
       ],
     })
     expect(() =>
@@ -58,7 +58,7 @@ describe('fixed privacy transaction calldata', () => {
         nullifiers: [bytes32(2), bytes32(4)],
         commitments: [bytes32(3), bytes32(0)],
         activeCount: 1,
-        encryptedOutputs: bytes(169),
+        encryptedOutputs: bytes(1257),
       }),
     ).toThrow(/inactive transfer slots/)
   })
@@ -87,7 +87,7 @@ describe('fixed privacy transaction calldata', () => {
       nullifiers: [bytes32(2), bytes32(0)],
       commitments: [bytes32(3), bytes32(0)],
       activeCount: 1,
-      encryptedOutputs: bytes(169),
+      encryptedOutputs: bytes(1257),
     })
     expect(fixed.slice(0, 10)).not.toBe(oldSelector)
   })

@@ -37,7 +37,7 @@ test('privacy entry and proof worker load without Node-only imports', async ({
         }
       ).__privacyResult,
   )
-  expect(result.envelopeBytes).toBe(169)
+  expect(result.envelopeBytes).toBe(1257)
   expect(result.framedBytes).toBeGreaterThan(32)
   expect(result.hftCalldata.slice(0, 10)).toBe('0x881c51de')
   expect(result.hftBatch).toBe(

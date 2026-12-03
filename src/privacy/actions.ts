@@ -11,7 +11,7 @@ import { encodeFunctionData, zeroAddress } from 'viem'
 import { readContract, writeContract } from 'viem/actions'
 import { DiesisPrivacyPoolsAbi, DiesisShieldedPoolAbi } from '../abi/index.js'
 import { PRIVACY_POOLS, SHIELDED_POOL } from '../addresses.js'
-import { BN254_SCALAR_R } from './field.js'
+import { BN254_SCALAR_R, ENCRYPTED_NOTE_V1_BYTES } from './field.js'
 
 const ZERO_BYTES32 = `0x${'00'.repeat(32)}` as Hex
 
@@ -86,7 +86,11 @@ function assertRoot(value: Hex): void {
 
 function validateDeposit(parameters: DepositShieldedV1Parameters): void {
   assertActiveField(parameters.commitment, 'commitment')
-  assertHexBytes(parameters.encryptedNote, 169, 'encrypted note')
+  assertHexBytes(
+    parameters.encryptedNote,
+    ENCRYPTED_NOTE_V1_BYTES,
+    'encrypted note',
+  )
 }
 
 function validateTransfer(parameters: TransactShieldedV1Parameters): void {
@@ -113,7 +117,7 @@ function validateTransfer(parameters: TransactShieldedV1Parameters): void {
   }
   assertHexBytes(
     parameters.encryptedOutputs,
-    parameters.activeCount * 169,
+    parameters.activeCount * ENCRYPTED_NOTE_V1_BYTES,
     'encrypted outputs',
   )
 }

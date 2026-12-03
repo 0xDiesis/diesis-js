@@ -3,7 +3,11 @@ import {
   TRANSFER_BINDING_V1,
   WITHDRAW_BINDING_V1,
 } from './domains.js'
-import { assertFieldElement, fieldToBytes } from './field.js'
+import {
+  assertFieldElement,
+  ENCRYPTED_NOTE_V1_BYTES,
+  fieldToBytes,
+} from './field.js'
 import { h2f, u32be } from './framing.js'
 import {
   assertNoteV1,
@@ -127,7 +131,7 @@ export async function buildTransferWitnessV1({
       'transfer requires equal one-or-two input and output counts',
     )
   }
-  if (encryptedOutputs.length !== inputs.length * 169) {
+  if (encryptedOutputs.length !== inputs.length * ENCRYPTED_NOTE_V1_BYTES) {
     throw new Error('invalid encrypted output length')
   }
   const activeCount = inputs.length as 1 | 2

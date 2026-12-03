@@ -717,7 +717,8 @@ shows the math adds up without revealing the details.
 
 **Details.** `@diesis/sdk/privacy` has note creation, Poseidon hashing, the
 Merkle tree, witness building, and Groth16 provers for the Transfer,
-Withdrawal, and Association V1 circuits. Proving runs in a Web Worker through
+Withdrawal, and Association V1 circuits. Notes are encrypted to a recipient's
+X-Wing key, which combines ML-KEM-768 and X25519. Proving runs in a Web Worker through
 `@diesis/sdk/privacy/worker-runtime`. Reads such as
 `publicClient.privacy.getShieldedPoolState()` and
 `isShieldedNullifierSpent` come with `diesisPublicActions`. Writes such as

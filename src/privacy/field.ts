@@ -1,4 +1,10 @@
 /** BN254 scalar-field modulus used by Circom and Groth16 public signals. */
+/**
+ * Exact size of one encrypted note, as `ENCRYPTED_NOTE_BYTES` in `DiesisShieldedPool`: version (1),
+ * X-Wing ciphertext (1120), nonce (24) and sealed note (112).
+ */
+export const ENCRYPTED_NOTE_V1_BYTES = 1_257
+
 export const BN254_SCALAR_R =
   21888242871839275222246405745257275088548364400416034343698204186575808495617n
 

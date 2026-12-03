@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import { ENCRYPTED_NOTE_V1_BYTES } from '../../src/privacy/field.js'
 import {
-  ENCRYPTED_NOTE_V1_BYTES,
   encryptNoteEnvelopeV1,
   scanningKeyPairFromPrivateKey,
   scanNoteEnvelopeV1,
+  SCANNING_PUBLIC_KEY_BYTES,
   type NoteEnvelopeContextV1,
 } from '../../src/privacy/envelope.js'
 
@@ -28,7 +29,7 @@ function deterministicRandomBytes(): (length: number) => Uint8Array {
 }
 
 describe('encrypted note envelope V1', () => {
-  it('round-trips exactly 169 bytes with an injected CSPRNG', async () => {
+  it('round-trips exactly 1257 bytes with an injected CSPRNG', async () => {
     const envelope = await encryptNoteEnvelopeV1({
       note,
       recipientPublicKey: recipient.publicKey,
@@ -36,6 +37,8 @@ describe('encrypted note envelope V1', () => {
       randomBytes: deterministicRandomBytes(),
     })
 
+    expect(ENCRYPTED_NOTE_V1_BYTES).toBe(1_257)
+    expect(recipient.publicKey).toHaveLength(SCANNING_PUBLIC_KEY_BYTES)
     expect(envelope).toHaveLength(ENCRYPTED_NOTE_V1_BYTES)
     await expect(
       scanNoteEnvelopeV1(envelope, recipient.privateKey, context),
@@ -69,6 +72,31 @@ describe('encrypted note envelope V1', () => {
     },
   )
 
+  it('needs both the ML-KEM-768 and the X25519 ciphertext', async () => {
+    const envelope = await encryptNoteEnvelopeV1({
+      note,
+      recipientPublicKey: recipient.publicKey,
+      context,
+    })
+    for (const offset of [1, 1 + 1_087, 1 + 1_088, 1 + 1_119]) {
+      const corrupted = envelope.slice()
+      corrupted[offset]! ^= 1
+      await expect(
+        scanNoteEnvelopeV1(corrupted, recipient.privateKey, context),
+      ).resolves.toBeNull()
+    }
+  })
+
+  it('refuses a classical X25519 scanning key', async () => {
+    await expect(
+      encryptNoteEnvelopeV1({
+        note,
+        recipientPublicKey: new Uint8Array(32).fill(9),
+        context,
+      }),
+    ).rejects.toThrow('scanning public key must be exactly 1216 bytes')
+  })
+
   it('treats ciphertext corruption and the wrong scanning key as scan misses', async () => {
     const envelope = await encryptNoteEnvelopeV1({
       note,
@@ -77,7 +105,7 @@ describe('encrypted note envelope V1', () => {
       randomBytes: deterministicRandomBytes(),
     })
     const corrupted = envelope.slice()
-    corrupted[80] ^= 1
+    corrupted[ENCRYPTED_NOTE_V1_BYTES - 1] ^= 1
     const wrongKey = Uint8Array.from({ length: 32 }, (_, i) => i + 2)
 
     await expect(
@@ -90,7 +118,11 @@ describe('encrypted note envelope V1', () => {
 
   it('rejects malformed envelopes without exposing secret material', async () => {
     await expect(
-      scanNoteEnvelopeV1(new Uint8Array(168), recipient.privateKey, context),
+      scanNoteEnvelopeV1(
+        new Uint8Array(ENCRYPTED_NOTE_V1_BYTES - 1),
+        recipient.privateKey,
+        context,
+      ),
     ).rejects.toThrow('invalid encrypted note envelope')
   })
 

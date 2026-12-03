@@ -53,7 +53,7 @@ describe('fixed privacy circuit witnesses', () => {
         },
       ],
       outputs: [{ ownerPublic: 31n, rho: 32n, rseed: 33n }],
-      encryptedOutputs: Uint8Array.from({ length: 169 }, (_, index) => index),
+      encryptedOutputs: Uint8Array.from({ length: 1257 }, (_, index) => index),
     })
 
     expect(result.publicSignals.map(String)).toEqual([
@@ -64,8 +64,8 @@ describe('fixed privacy circuit witnesses', () => {
       '21676085382534560898178173012049457960731592538676406178623237901895546524693',
       '0',
       '1',
-      '1125278886324999578076166392560294341787847137310948635681272797099265913586',
-      '15701690292212640169462030987284113820879119444907851900029406242494162908906',
+      '14048248642945468262124963073794111166535139895836961133139666894211503241365',
+      '5099022042920107945041403529226412774642511573866330218269459113016058520962',
     ])
     expect(result.witness.inputSpendSecret[1]).toBe(0n)
     expect(result.witness.inputSiblings[1]).toEqual(Array(32).fill(0n))
@@ -77,7 +77,7 @@ describe('fixed privacy circuit witnesses', () => {
       network,
       inputs: [{ spendSecret: 11n, rho: 12n, rseed: 13n, merkle }],
       outputs: [{ ownerPublic: 31n, rho: 32n, rseed: 33n }],
-      encryptedOutputs: new Uint8Array(169),
+      encryptedOutputs: new Uint8Array(1257),
     } as const
     await expect(buildTransferWitnessV1(base)).rejects.toThrow(
       /input commitment does not match tree leaf/,
@@ -88,7 +88,7 @@ describe('fixed privacy circuit witnesses', () => {
     await expect(
       buildTransferWitnessV1({
         ...base,
-        encryptedOutputs: new Uint8Array(168),
+        encryptedOutputs: new Uint8Array(1256),
       }),
     ).rejects.toThrow(/encrypted output length/)
   })

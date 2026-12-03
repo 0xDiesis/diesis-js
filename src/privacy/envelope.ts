@@ -1,12 +1,13 @@
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js'
-import { x25519 } from '@noble/curves/ed25519.js'
 import { hkdf } from '@noble/hashes/hkdf.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { concatBytes } from '@noble/hashes/utils.js'
+import { ml_kem768_x25519 as xWing } from '@noble/post-quantum/hybrid.js'
 
 import {
   assertFieldElement,
   bytesToBigInt,
+  ENCRYPTED_NOTE_V1_BYTES,
   fieldToBytes,
   secureRandomBytes,
   type RandomBytes,
@@ -16,12 +17,12 @@ import { assertNoteV1, deriveCommitmentV1, type NoteV1 } from './note.js'
 
 const ENVELOPE_VERSION_V1 = 1
 const PRIVATE_KEY_BYTES = 32
-const PUBLIC_KEY_BYTES = 32
+const ENCAPSULATION_RANDOM_BYTES = 64
+const KEM_CIPHERTEXT_BYTES = 1_120
+/** Exact size of a note scanning public key: an X-Wing key (ML-KEM-768 and X25519). */
+export const SCANNING_PUBLIC_KEY_BYTES = 1_216
 const NONCE_BYTES = 24
 const PLAINTEXT_BYTES = 96
-const TAG_BYTES = 16
-export const ENCRYPTED_NOTE_V1_BYTES =
-  1 + PUBLIC_KEY_BYTES + NONCE_BYTES + PLAINTEXT_BYTES + TAG_BYTES
 
 const textEncoder = new TextEncoder()
 const AAD_TAG = textEncoder.encode('diesis/privacy/encrypted-note-aad/v1')
@@ -36,6 +37,10 @@ export interface NoteEnvelopeContextV1 {
   outputOrdinal: number
 }
 
+/**
+ * X-Wing key pair (ML-KEM-768 and X25519): a note stays secret unless both are broken. The
+ * 32-byte private key is the seed for both.
+ */
 export interface ScanningKeyPair {
   privateKey: Uint8Array
   publicKey: Uint8Array
@@ -121,7 +126,7 @@ export function scanningKeyPairFromPrivateKey(
   const ownedPrivateKey = privateKey.slice()
   return {
     privateKey: ownedPrivateKey,
-    publicKey: x25519.getPublicKey(ownedPrivateKey),
+    publicKey: xWing.getPublicKey(ownedPrivateKey),
   }
 }
 
@@ -136,40 +141,44 @@ export async function encryptNoteEnvelopeV1({
   context: NoteEnvelopeContextV1
   randomBytes?: RandomBytes
 }): Promise<Uint8Array> {
-  assertExactBytes(recipientPublicKey, PUBLIC_KEY_BYTES, 'scanning public key')
+  assertExactBytes(
+    recipientPublicKey,
+    SCANNING_PUBLIC_KEY_BYTES,
+    'scanning public key',
+  )
   if ((await deriveCommitmentV1(note)) !== context.commitment) {
     throw new Error('note commitment mismatch')
   }
-  const ephemeralPrivateKey = randomBytes(PRIVATE_KEY_BYTES)
+  const encapsulationRandom = randomBytes(ENCAPSULATION_RANDOM_BYTES)
   const nonce = randomBytes(NONCE_BYTES)
   assertExactBytes(
-    ephemeralPrivateKey,
-    PRIVATE_KEY_BYTES,
-    'ephemeral private key',
+    encapsulationRandom,
+    ENCAPSULATION_RANDOM_BYTES,
+    'encapsulation randomness',
   )
   assertExactBytes(nonce, NONCE_BYTES, 'envelope nonce')
 
   const aad = associatedData(context)
-  const ephemeralPublicKey = x25519.getPublicKey(ephemeralPrivateKey)
-  const sharedSecret = x25519.getSharedSecret(
-    ephemeralPrivateKey,
+  const { cipherText, sharedSecret } = xWing.encapsulate(
     recipientPublicKey,
+    encapsulationRandom,
   )
   const key = deriveEncryptionKey(sharedSecret, aad)
   const plaintext = noteToPlaintext(note)
   try {
     const sealed = xchacha20poly1305(key, nonce, aad).encrypt(plaintext)
-    if (sealed.length !== PLAINTEXT_BYTES + TAG_BYTES) {
-      throw new Error('encrypted note envelope invariant failed')
-    }
-    return concatBytes(
+    const envelope = concatBytes(
       Uint8Array.of(ENVELOPE_VERSION_V1),
-      ephemeralPublicKey,
+      cipherText,
       nonce,
       sealed,
     )
+    if (envelope.length !== ENCRYPTED_NOTE_V1_BYTES) {
+      throw new Error('encrypted note envelope invariant failed')
+    }
+    return envelope
   } finally {
-    ephemeralPrivateKey.fill(0)
+    encapsulationRandom.fill(0)
     sharedSecret.fill(0)
     key.fill(0)
     plaintext.fill(0)
@@ -194,18 +203,17 @@ export async function scanNoteEnvelopeV1(
   )
   if (envelope[0] !== ENVELOPE_VERSION_V1) return null
 
-  const ephemeralPublicKey = envelope.subarray(1, 33)
-  const nonce = envelope.subarray(33, 57)
-  const sealed = envelope.subarray(57)
+  const nonceStart = 1 + KEM_CIPHERTEXT_BYTES
+  const sealedStart = nonceStart + NONCE_BYTES
+  const cipherText = envelope.subarray(1, nonceStart)
+  const nonce = envelope.subarray(nonceStart, sealedStart)
+  const sealed = envelope.subarray(sealedStart)
   const aad = associatedData(context)
   let sharedSecret: Uint8Array | undefined
   let key: Uint8Array | undefined
   let plaintext: Uint8Array | undefined
   try {
-    sharedSecret = x25519.getSharedSecret(
-      recipientPrivateKey,
-      ephemeralPublicKey,
-    )
+    sharedSecret = xWing.decapsulate(cipherText, recipientPrivateKey)
     key = deriveEncryptionKey(sharedSecret, aad)
     plaintext = xchacha20poly1305(key, nonce, aad).decrypt(sealed)
     const note = plaintextToNote(plaintext)

@@ -63,7 +63,7 @@ describe('real local privacy proofs', () => {
         },
       ],
       outputs: [{ ownerPublic: 31n, rho: 32n, rseed: 33n }],
-      encryptedOutputs: Uint8Array.from({ length: 169 }, (_, index) => index),
+      encryptedOutputs: Uint8Array.from({ length: 1257 }, (_, index) => index),
     })
 
     const result = await proveTransferV1({
