@@ -733,6 +733,62 @@ const commitment = await deriveCommitmentV1(note)
 const pool = await publicClient.privacy.getShieldedPoolState()
 ```
 
+## Post-quantum signing and precompiles
+
+**In short.** Applications can sign native type `0x70` (`TxMlDsa`) transactions,
+bind or rotate a hybrid ML-DSA key on an account, and call the ML-DSA (`0x…0300`)
+and stateless hash-based SLH-DSA (`0x…0301`) precompiles.
+
+**Details.** `@diesis/sdk/pqc` exports NIST FIPS 204 ML-DSA-44/65/87 and FIPS 205
+SLH-DSA key generation, local signers, EIP-2718 type `0x70` transaction codecs
+(`signMlDsaTransaction`, `sendMlDsaTransaction`), hybrid key binding and rotation
+helpers (`signHybridKeyBind`, `signHybridKeyRotation`), and precompile calldata
+and gas helpers for both `0x…0300` and `0x…0301`. Type `0x70` transaction pool
+admission, standard `eth_` RPC methods, and cross-node txpool gossip require a
+node configured with ML-DSA transactions enabled (default on current nodes).
+Generated contract bindings also expose `DiesisSecurityAccount` ML-DSA owner auth
+and SLH-DSA emergency reset, plus `DiesisGovernanceTimelock` SLH-DSA guardian
+controls.
+
+```typescript
+import {
+  createMlDsaSigner,
+  encodeSlhDsaVerifyCalldata,
+  generateMlDsaKeyPair,
+  generateSlhDsaKeyPair,
+  signHybridKeyBind,
+  signMlDsaTransaction,
+  signSlhDsaDigest,
+} from '@diesis/sdk/pqc'
+
+const mlDsaKeys = generateMlDsaKeyPair(65)
+const signer = createMlDsaSigner(65, mlDsaKeys.secretKey)
+
+const bind = await signHybridKeyBind(19803n, accountAddress, signer)
+
+const signedTx = await signMlDsaTransaction(
+  {
+    chainId: 19803n,
+    nonce: 0n,
+    maxPriorityFeePerGas: 1_000_000_000n,
+    maxFeePerGas: 2_000_000_000n,
+    gasLimit: 21_000n,
+    to: recipientAddress,
+    value: 10n ** 18n,
+  },
+  signer,
+)
+
+const slhKeys = generateSlhDsaKeyPair('sha2-128s')
+const slhSig = signSlhDsaDigest('sha2-128s', slhKeys.secretKey, messageHash)
+const verifyCalldata = encodeSlhDsaVerifyCalldata(
+  'sha2-128s',
+  messageHash,
+  slhSig,
+  slhKeys.publicKey,
+)
+```
+
 ## Check node status
 
 `getRuntimeCapabilities` returns the node's configured and effective execution
