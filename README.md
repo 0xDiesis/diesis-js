@@ -426,7 +426,7 @@ and the binding, advances the generation and releases retained capacity. Expiry
 restores the key's direct identity, but capacity remains retained until explicit
 revocation. Revocation also invalidates old generation-bound schedules.
 
-Canonical contract revision `f0f9df1408efcf9bd8b996266ec91504e5e1e372` has
+Canonical contract revision `784a7dd47eab541d72aa684e4bc352db291dbc82` has
 no bound-session V3 method or native DXS3 execution route.
 `prepareBoundSessionActionsTransaction`, `signBoundSessionActionsTransaction`
 and `sendBoundSessionActionsTransaction` stop with an explicit unavailable error
@@ -1001,7 +1001,7 @@ pnpm quality       # ABI drift check, lint, typecheck, format
 ```
 
 `pnpm codegen` uses independently qualified artifacts from accepted contracts
-revision `f0f9df1408efcf9bd8b996266ec91504e5e1e372`. Set absolute paths before
+revision `784a7dd47eab541d72aa684e4bc352db291dbc82`. Set absolute paths before
 running code generation or quality checks:
 
 ```bash

@@ -108,8 +108,8 @@ describe('SLH-DSA precompile and local signer helpers', () => {
       seed: 48,
       signature: 7_856,
     })
-    expect(SLH_DSA_PRECOMPILE_GAS['sha2-128s']).toBe(55_000n)
-    expect(SLH_DSA_PRECOMPILE_GAS['shake-256s']).toBe(170_000n)
+    expect(SLH_DSA_PRECOMPILE_GAS['sha2-128s']).toBe(95_000n)
+    expect(SLH_DSA_PRECOMPILE_GAS['shake-256s']).toBe(275_000n)
   })
 
   it('generates, signs, verifies, and encodes calldata for SLH-DSA-SHA2-128f and SHAKE-128f', () => {

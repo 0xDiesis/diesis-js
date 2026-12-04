@@ -871,6 +871,19 @@ export const DiesisStakingAbi = [
     {
       "inputs": [
         {
+          "internalType": "uint256",
+          "name": "validatorId",
+          "type": "uint256"
+        }
+      ],
+      "name": "evictInactiveValidator",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
           "internalType": "address",
           "name": "oldAddress",
           "type": "address"
@@ -2027,6 +2040,11 @@ export const DiesisStakingAbi = [
           "internalType": "struct IDiesisEpochAuthority.RoleProofBundle",
           "name": "proofs",
           "type": "tuple"
+        },
+        {
+          "internalType": "bytes",
+          "name": "approval",
+          "type": "bytes"
         }
       ],
       "name": "registerValidatorRoleKeys",
@@ -2115,6 +2133,24 @@ export const DiesisStakingAbi = [
         }
       ],
       "name": "requestUnstakeForPosition",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "validatorId",
+          "type": "uint256"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "mlDsaPublicKeyHash",
+          "type": "bytes32"
+        }
+      ],
+      "name": "resetValidatorApprovalKey",
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
@@ -3365,6 +3401,31 @@ export const DiesisStakingAbi = [
         {
           "indexed": true,
           "internalType": "address",
+          "name": "operator",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "caller",
+          "type": "address"
+        }
+      ],
+      "name": "ValidatorEvicted",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "validatorId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
           "name": "authority",
           "type": "address"
         },
@@ -3733,6 +3794,11 @@ export const DiesisStakingAbi = [
     {
       "inputs": [],
       "name": "Unauthorized",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "ValidatorActive",
       "type": "error"
     },
     {

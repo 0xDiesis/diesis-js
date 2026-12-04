@@ -51,6 +51,7 @@ export interface DiesisStakingMethods {
   epochCandidate(validatorId: BigNumberish, overrides?: Omit<Overrides, 'value'>): Promise<[string, bigint, bigint] & { operator: string; bonded: bigint; marks: bigint }>;
   epochIdentityDigest(epoch: BigNumberish, overrides?: Omit<Overrides, 'value'>): Promise<string>;
   epochIdentityPage(epoch: BigNumberish, cursor: BigNumberish, limit: BigNumberish, overrides?: Omit<Overrides, 'value'>): Promise<([bigint, string, bigint, bigint, string, string, string, string, string, string, bigint] & { validatorId: bigint; consensusAddress: string; bondedStakeWei: bigint; votingPower: bigint; blsPublicKey: string; blsProofOfPossession: string; mlDsaPublicKeyHash: string; vrfPublicKey: string; quicTransportAddress: string; relayerAddress: string; status: bigint })[]>;
+  evictInactiveValidator(validatorId: BigNumberish, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
   executeKeyRecovery(oldAddress: AddressLike, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
   exitSequence(overrides?: Omit<Overrides, 'value'>): Promise<bigint>;
   exitTickets(arg0: BigNumberish, arg1: BigNumberish, overrides?: Omit<Overrides, 'value'>): Promise<[bigint, bigint, bigint, bigint] & { amount: bigint; validatorId: bigint; checkpoint: bigint; timestamp: bigint }>;
@@ -95,12 +96,13 @@ export interface DiesisStakingMethods {
   recoveryAuthorizer(overrides?: Omit<Overrides, 'value'>): Promise<string>;
   recoveryAuthorizerGeneration(overrides?: Omit<Overrides, 'value'>): Promise<bigint>;
   registerValidator(pubkey: BytesLike, overrides?: Overrides): Promise<ContractTransactionResponse>;
-  registerValidatorRoleKeys(validatorId: BigNumberish, targetEpoch: BigNumberish, keys: { consensusAddress: AddressLike; blsPublicKey: BytesLike; blsProofOfPossession: BytesLike; mlDsaPublicKeyHash: BytesLike; vrfPublicKey: BytesLike; quicTransportAddress: AddressLike; relayerAddress: AddressLike }, proofs: { consensusSignature: BytesLike; blsKeyBindingSignature: BytesLike; mlDsaPublicKey: BytesLike; mlDsaKeyBindingSignature: BytesLike; vrfX: BigNumberish; vrfY: BigNumberish; vrfSignature: BytesLike; quicSignature: BytesLike; relayerSignature: BytesLike }, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
+  registerValidatorRoleKeys(validatorId: BigNumberish, targetEpoch: BigNumberish, keys: { consensusAddress: AddressLike; blsPublicKey: BytesLike; blsProofOfPossession: BytesLike; mlDsaPublicKeyHash: BytesLike; vrfPublicKey: BytesLike; quicTransportAddress: AddressLike; relayerAddress: AddressLike }, proofs: { consensusSignature: BytesLike; blsKeyBindingSignature: BytesLike; mlDsaPublicKey: BytesLike; mlDsaKeyBindingSignature: BytesLike; vrfX: BigNumberish; vrfY: BigNumberish; vrfSignature: BytesLike; quicSignature: BytesLike; relayerSignature: BytesLike }, approval: BytesLike, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
   registeredValidatorIds(overrides?: Omit<Overrides, 'value'>): Promise<bigint[]>;
   renounceOwnership(overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
   requestKeyRecovery(newAddress: AddressLike, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
   requestUnstake(tokenId: BigNumberish, requestId: BigNumberish, amount: BigNumberish, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
   requestUnstakeForPosition(tokenId: BigNumberish, requestId: BigNumberish, amount: BigNumberish, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
+  resetValidatorApprovalKey(validatorId: BigNumberish, mlDsaPublicKeyHash: BytesLike, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
   rewardsAccruedThrough(arg0: BigNumberish, overrides?: Omit<Overrides, 'value'>): Promise<bigint>;
   roleDigest(validatorId: BigNumberish, targetEpoch: BigNumberish, role: BigNumberish, publicIdentity: BytesLike, overrides?: Omit<Overrides, 'value'>): Promise<string>;
   roleKeyBundle(bundleId: BytesLike, overrides?: Omit<Overrides, 'value'>): Promise<[string, string, string, string, string, string, string] & { consensusAddress: string; blsPublicKey: string; blsProofOfPossession: string; mlDsaPublicKeyHash: string; vrfPublicKey: string; quicTransportAddress: string; relayerAddress: string }>;
@@ -161,6 +163,7 @@ export interface DiesisStakingMethods {
     TreasuryFeesFlushed(): DeferredTopicFilter;
     UnstakeCompleted(tokenId?: BigNumberish | null, toValidatorId?: BigNumberish | null, requestId?: BigNumberish | null): DeferredTopicFilter;
     UnstakeRequested(tokenId?: BigNumberish | null, toValidatorId?: BigNumberish | null, requestId?: BigNumberish | null): DeferredTopicFilter;
+    ValidatorEvicted(validatorId?: BigNumberish | null, operator?: AddressLike | null, caller?: AddressLike | null): DeferredTopicFilter;
     ValidatorRegistered(validatorId?: BigNumberish | null, authority?: AddressLike | null): DeferredTopicFilter;
     ValidatorStatusChanged(validatorId?: BigNumberish | null): DeferredTopicFilter;
     ValidatorSuspended(validatorId?: BigNumberish | null): DeferredTopicFilter;

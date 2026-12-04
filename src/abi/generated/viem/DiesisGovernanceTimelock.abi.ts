@@ -99,6 +99,19 @@ export const DiesisGovernanceTimelockAbi = [
       "type": "function"
     },
     {
+      "inputs": [],
+      "name": "SLH_DSA_PRECOMPILE",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
       "inputs": [
         {
           "internalType": "bytes32",
@@ -107,6 +120,29 @@ export const DiesisGovernanceTimelockAbi = [
         }
       ],
       "name": "cancel",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "operationId",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes",
+          "name": "slhDsaPubkey",
+          "type": "bytes"
+        },
+        {
+          "internalType": "bytes",
+          "name": "slhDsaSig",
+          "type": "bytes"
+        }
+      ],
+      "name": "cancelWithSlhDsa",
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
@@ -141,6 +177,29 @@ export const DiesisGovernanceTimelockAbi = [
         }
       ],
       "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "target",
+          "type": "address"
+        },
+        {
+          "internalType": "bytes",
+          "name": "slhDsaPubkey",
+          "type": "bytes"
+        },
+        {
+          "internalType": "bytes",
+          "name": "slhDsaSig",
+          "type": "bytes"
+        }
+      ],
+      "name": "emergencyPauseWithSlhDsa",
+      "outputs": [],
+      "stateMutability": "nonpayable",
       "type": "function"
     },
     {
@@ -720,6 +779,111 @@ export const DiesisGovernanceTimelockAbi = [
     {
       "inputs": [
         {
+          "internalType": "uint8",
+          "name": "paramSet",
+          "type": "uint8"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "keyHash",
+          "type": "bytes32"
+        }
+      ],
+      "name": "setSlhDsaGuardian",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "operationId",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint64",
+          "name": "nonce",
+          "type": "uint64"
+        }
+      ],
+      "name": "slhDsaCancelDigest",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "slhDsaGuardianKeyHash",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "slhDsaGuardianNonce",
+      "outputs": [
+        {
+          "internalType": "uint64",
+          "name": "",
+          "type": "uint64"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "slhDsaGuardianParamSet",
+      "outputs": [
+        {
+          "internalType": "uint8",
+          "name": "",
+          "type": "uint8"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "target",
+          "type": "address"
+        },
+        {
+          "internalType": "uint64",
+          "name": "nonce",
+          "type": "uint64"
+        }
+      ],
+      "name": "slhDsaPauseDigest",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
           "internalType": "bytes4",
           "name": "interfaceId",
           "type": "bytes4"
@@ -1006,6 +1170,87 @@ export const DiesisGovernanceTimelockAbi = [
       "type": "event"
     },
     {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "keyHash",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "target",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "enum DiesisGovernanceTimelock.EmergencyPauseMethod",
+          "name": "method",
+          "type": "uint8"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint64",
+          "name": "nonce",
+          "type": "uint64"
+        }
+      ],
+      "name": "SlhDsaEmergencyPauseExecuted",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "uint8",
+          "name": "paramSet",
+          "type": "uint8"
+        },
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "keyHash",
+          "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint64",
+          "name": "nonce",
+          "type": "uint64"
+        }
+      ],
+      "name": "SlhDsaGuardianUpdated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "keyHash",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "operationId",
+          "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint64",
+          "name": "nonce",
+          "type": "uint64"
+        }
+      ],
+      "name": "SlhDsaOperationCancelled",
+      "type": "event"
+    },
+    {
       "inputs": [],
       "name": "AccessControlBadConfirmation",
       "type": "error"
@@ -1049,6 +1294,21 @@ export const DiesisGovernanceTimelockAbi = [
     {
       "inputs": [],
       "name": "InvalidPauseTarget",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidSlhDsaGuardian",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidSlhDsaSignature",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "SlhDsaGuardianNotConfigured",
       "type": "error"
     },
     {

@@ -110,6 +110,14 @@ export type DiesisStakingCompoundRewardsForPositionParams = {
   tokenId: bigint;
 };
 
+/**
+ * Permissionlessly release a registration slot for an inactive validator whose exit delay has elapsed.
+ * @dev Preserves historical NFT custody and slashing ledgers while freeing the bounded registration capacity.
+ */
+export type DiesisStakingEvictInactiveValidatorParams = {
+  validatorId: bigint;
+};
+
 export type DiesisStakingExecuteKeyRecoveryParams = {
   oldAddress: `0x${string}`;
 };
@@ -235,11 +243,16 @@ export type DiesisStakingRegisterValidatorParams = {
   pubkey: `0x${string}`;
 };
 
+/**
+ *  see `IDiesisEpochAuthority.roleApproval`.
+ * @param approval Signature by the validator's current ML-DSA key over this exact registration;
+ */
 export type DiesisStakingRegisterValidatorRoleKeysParams = {
   validatorId: bigint;
   targetEpoch: bigint;
   keys: { consensusAddress: `0x${string}`; blsPublicKey: `0x${string}`; blsProofOfPossession: `0x${string}`; mlDsaPublicKeyHash: `0x${string}`; vrfPublicKey: `0x${string}`; quicTransportAddress: `0x${string}`; relayerAddress: `0x${string}` };
   proofs: { consensusSignature: `0x${string}`; blsKeyBindingSignature: `0x${string}`; mlDsaPublicKey: `0x${string}`; mlDsaKeyBindingSignature: `0x${string}`; vrfX: bigint; vrfY: bigint; vrfSignature: `0x${string}`; quicSignature: `0x${string}`; relayerSignature: `0x${string}` };
+  approval: `0x${string}`;
 };
 
 export type DiesisStakingRequestKeyRecoveryParams = {
@@ -265,6 +278,15 @@ export type DiesisStakingRequestUnstakeForPositionParams = {
   tokenId: bigint;
   requestId: bigint;
   amount: bigint;
+};
+
+/**
+ * Let a validator that lost its ML-DSA key register `mlDsaPublicKeyHash` instead. registration, and the named key must approve it.
+ * @dev The recovery authorizer cannot register keys itself: the operator must still submit the
+ */
+export type DiesisStakingResetValidatorApprovalKeyParams = {
+  validatorId: bigint;
+  mlDsaPublicKeyHash: `0x${string}`;
 };
 
 /**

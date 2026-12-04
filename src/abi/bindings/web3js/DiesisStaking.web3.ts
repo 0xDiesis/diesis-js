@@ -71,6 +71,7 @@ export interface DiesisStakingMethods {
   epochCandidate(validatorId: Numbers): DiesisStakingMethod<'nonpayable', { 0: string; 1: bigint; 2: bigint; operator: string; bonded: bigint; marks: bigint; __length__: number }>;
   epochIdentityDigest(epoch: Numbers): DiesisStakingMethod<'nonpayable', string>;
   epochIdentityPage(epoch: Numbers, cursor: Numbers, limit: Numbers): DiesisStakingMethod<'nonpayable', { validatorId: bigint; consensusAddress: string; bondedStakeWei: bigint; votingPower: bigint; blsPublicKey: string; blsProofOfPossession: string; mlDsaPublicKeyHash: string; vrfPublicKey: string; quicTransportAddress: string; relayerAddress: string; status: bigint }[]>;
+  evictInactiveValidator(validatorId: Numbers): DiesisStakingMethod<'nonpayable', void>;
   executeKeyRecovery(oldAddress: string): DiesisStakingMethod<'nonpayable', void>;
   exitSequence(): DiesisStakingMethod<'nonpayable', bigint>;
   exitTickets(arg0: Numbers, arg1: Numbers): DiesisStakingMethod<'nonpayable', { 0: bigint; 1: bigint; 2: bigint; 3: bigint; amount: bigint; validatorId: bigint; checkpoint: bigint; timestamp: bigint; __length__: number }>;
@@ -115,12 +116,13 @@ export interface DiesisStakingMethods {
   recoveryAuthorizer(): DiesisStakingMethod<'nonpayable', string>;
   recoveryAuthorizerGeneration(): DiesisStakingMethod<'nonpayable', bigint>;
   registerValidator(pubkey: string): DiesisStakingMethod<'payable', { 0: bigint; 1: bigint; validatorId: bigint; tokenId: bigint; __length__: number }>;
-  registerValidatorRoleKeys(validatorId: Numbers, targetEpoch: Numbers, keys: { consensusAddress: string; blsPublicKey: string; blsProofOfPossession: string; mlDsaPublicKeyHash: string; vrfPublicKey: string; quicTransportAddress: string; relayerAddress: string }, proofs: { consensusSignature: string; blsKeyBindingSignature: string; mlDsaPublicKey: string; mlDsaKeyBindingSignature: string; vrfX: Numbers; vrfY: Numbers; vrfSignature: string; quicSignature: string; relayerSignature: string }): DiesisStakingMethod<'nonpayable', string>;
+  registerValidatorRoleKeys(validatorId: Numbers, targetEpoch: Numbers, keys: { consensusAddress: string; blsPublicKey: string; blsProofOfPossession: string; mlDsaPublicKeyHash: string; vrfPublicKey: string; quicTransportAddress: string; relayerAddress: string }, proofs: { consensusSignature: string; blsKeyBindingSignature: string; mlDsaPublicKey: string; mlDsaKeyBindingSignature: string; vrfX: Numbers; vrfY: Numbers; vrfSignature: string; quicSignature: string; relayerSignature: string }, approval: string): DiesisStakingMethod<'nonpayable', string>;
   registeredValidatorIds(): DiesisStakingMethod<'nonpayable', bigint[]>;
   renounceOwnership(): DiesisStakingMethod<'nonpayable', void>;
   requestKeyRecovery(newAddress: string): DiesisStakingMethod<'nonpayable', void>;
   requestUnstake(tokenId: Numbers, requestId: Numbers, amount: Numbers): DiesisStakingMethod<'nonpayable', void>;
   requestUnstakeForPosition(tokenId: Numbers, requestId: Numbers, amount: Numbers): DiesisStakingMethod<'nonpayable', void>;
+  resetValidatorApprovalKey(validatorId: Numbers, mlDsaPublicKeyHash: string): DiesisStakingMethod<'nonpayable', void>;
   rewardsAccruedThrough(arg0: Numbers): DiesisStakingMethod<'nonpayable', bigint>;
   roleDigest(validatorId: Numbers, targetEpoch: Numbers, role: Numbers, publicIdentity: string): DiesisStakingMethod<'nonpayable', string>;
   roleKeyBundle(bundleId: string): DiesisStakingMethod<'nonpayable', { consensusAddress: string; blsPublicKey: string; blsProofOfPossession: string; mlDsaPublicKeyHash: string; vrfPublicKey: string; quicTransportAddress: string; relayerAddress: string }>;

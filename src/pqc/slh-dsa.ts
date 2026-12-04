@@ -74,14 +74,14 @@ export const SLH_DSA_KEY_SIZES = {
 
 /** Fixed verification gas schedule for the SLH-DSA precompile (`0x...0301`). */
 export const SLH_DSA_PRECOMPILE_GAS = {
-  'sha2-128s': 55_000n,
-  'sha2-128f': 110_000n,
-  'shake-128s': 75_000n,
-  'shake-128f': 150_000n,
-  'sha2-192s': 85_000n,
-  'shake-192s': 115_000n,
-  'sha2-256s': 125_000n,
-  'shake-256s': 170_000n,
+  'sha2-128s': 95_000n,
+  'sha2-128f': 295_000n,
+  'shake-128s': 135_000n,
+  'shake-128f': 380_000n,
+  'sha2-192s': 140_000n,
+  'shake-192s': 200_000n,
+  'sha2-256s': 215_000n,
+  'shake-256s': 275_000n,
 } as const satisfies Record<SlhDsaParamSet, bigint>
 
 /** Generated FIPS 205 SLH-DSA keypair. */

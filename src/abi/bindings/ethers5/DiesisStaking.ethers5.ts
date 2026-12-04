@@ -51,6 +51,7 @@ export interface DiesisStakingContract extends ethers.Contract {
   epochCandidate(validatorId: BigNumberish, overrides?: CallOverrides): Promise<[string, BigNumber, BigNumber] & { operator: string; bonded: BigNumber; marks: BigNumber }>;
   epochIdentityDigest(epoch: BigNumberish, overrides?: CallOverrides): Promise<string>;
   epochIdentityPage(epoch: BigNumberish, cursor: BigNumberish, limit: BigNumberish, overrides?: CallOverrides): Promise<([BigNumber, string, BigNumber, BigNumber, string, string, string, string, string, string, number] & { validatorId: BigNumber; consensusAddress: string; bondedStakeWei: BigNumber; votingPower: BigNumber; blsPublicKey: string; blsProofOfPossession: string; mlDsaPublicKeyHash: string; vrfPublicKey: string; quicTransportAddress: string; relayerAddress: string; status: number })[]>;
+  evictInactiveValidator(validatorId: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   executeKeyRecovery(oldAddress: string, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   exitSequence(overrides?: CallOverrides): Promise<BigNumber>;
   exitTickets(arg0: BigNumberish, arg1: BigNumberish, overrides?: CallOverrides): Promise<[BigNumber, number, number, number] & { amount: BigNumber; validatorId: number; checkpoint: number; timestamp: number }>;
@@ -95,12 +96,13 @@ export interface DiesisStakingContract extends ethers.Contract {
   recoveryAuthorizer(overrides?: CallOverrides): Promise<string>;
   recoveryAuthorizerGeneration(overrides?: CallOverrides): Promise<BigNumber>;
   registerValidator(pubkey: BytesLike, overrides?: PayableOverrides): Promise<ethers.ContractTransaction>;
-  registerValidatorRoleKeys(validatorId: BigNumberish, targetEpoch: BigNumberish, keys: { consensusAddress: string; blsPublicKey: BytesLike; blsProofOfPossession: BytesLike; mlDsaPublicKeyHash: BytesLike; vrfPublicKey: BytesLike; quicTransportAddress: string; relayerAddress: string }, proofs: { consensusSignature: BytesLike; blsKeyBindingSignature: BytesLike; mlDsaPublicKey: BytesLike; mlDsaKeyBindingSignature: BytesLike; vrfX: BigNumberish; vrfY: BigNumberish; vrfSignature: BytesLike; quicSignature: BytesLike; relayerSignature: BytesLike }, overrides?: Overrides): Promise<ethers.ContractTransaction>;
+  registerValidatorRoleKeys(validatorId: BigNumberish, targetEpoch: BigNumberish, keys: { consensusAddress: string; blsPublicKey: BytesLike; blsProofOfPossession: BytesLike; mlDsaPublicKeyHash: BytesLike; vrfPublicKey: BytesLike; quicTransportAddress: string; relayerAddress: string }, proofs: { consensusSignature: BytesLike; blsKeyBindingSignature: BytesLike; mlDsaPublicKey: BytesLike; mlDsaKeyBindingSignature: BytesLike; vrfX: BigNumberish; vrfY: BigNumberish; vrfSignature: BytesLike; quicSignature: BytesLike; relayerSignature: BytesLike }, approval: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   registeredValidatorIds(overrides?: CallOverrides): Promise<BigNumber[]>;
   renounceOwnership(overrides?: Overrides): Promise<ethers.ContractTransaction>;
   requestKeyRecovery(newAddress: string, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   requestUnstake(tokenId: BigNumberish, requestId: BigNumberish, amount: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   requestUnstakeForPosition(tokenId: BigNumberish, requestId: BigNumberish, amount: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
+  resetValidatorApprovalKey(validatorId: BigNumberish, mlDsaPublicKeyHash: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   rewardsAccruedThrough(arg0: BigNumberish, overrides?: CallOverrides): Promise<BigNumber>;
   roleDigest(validatorId: BigNumberish, targetEpoch: BigNumberish, role: BigNumberish, publicIdentity: BytesLike, overrides?: CallOverrides): Promise<string>;
   roleKeyBundle(bundleId: BytesLike, overrides?: CallOverrides): Promise<[string, string, string, string, string, string, string] & { consensusAddress: string; blsPublicKey: string; blsProofOfPossession: string; mlDsaPublicKeyHash: string; vrfPublicKey: string; quicTransportAddress: string; relayerAddress: string }>;
@@ -161,6 +163,7 @@ export interface DiesisStakingContract extends ethers.Contract {
     TreasuryFeesFlushed(): ethers.EventFilter;
     UnstakeCompleted(tokenId?: BigNumberish | null, toValidatorId?: BigNumberish | null, requestId?: BigNumberish | null): ethers.EventFilter;
     UnstakeRequested(tokenId?: BigNumberish | null, toValidatorId?: BigNumberish | null, requestId?: BigNumberish | null): ethers.EventFilter;
+    ValidatorEvicted(validatorId?: BigNumberish | null, operator?: string | null, caller?: string | null): ethers.EventFilter;
     ValidatorRegistered(validatorId?: BigNumberish | null, authority?: string | null): ethers.EventFilter;
     ValidatorStatusChanged(validatorId?: BigNumberish | null): ethers.EventFilter;
     ValidatorSuspended(validatorId?: BigNumberish | null): ethers.EventFilter;

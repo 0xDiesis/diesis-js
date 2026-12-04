@@ -1616,7 +1616,17 @@ export const IDiesisPositionAbi = [
     },
     {
       "inputs": [],
+      "name": "ValidatorInactive",
+      "type": "error"
+    },
+    {
+      "inputs": [],
       "name": "ValidatorMismatch",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "ValidatorSlashable",
       "type": "error"
     },
     {

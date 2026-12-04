@@ -74,7 +74,7 @@ export const DiesisEpochAuthorityAbi = [
         },
         {
           "internalType": "address[]",
-          "name": "consensusAddresses",
+          "name": "attesters",
           "type": "address[]"
         },
         {
@@ -949,6 +949,11 @@ export const DiesisEpochAuthorityAbi = [
           "internalType": "struct IDiesisEpochAuthority.RoleProofBundle",
           "name": "proofs",
           "type": "tuple"
+        },
+        {
+          "internalType": "bytes",
+          "name": "approval",
+          "type": "bytes"
         }
       ],
       "name": "registerValidatorRoleKeys",
@@ -960,6 +965,48 @@ export const DiesisEpochAuthorityAbi = [
         }
       ],
       "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "validatorId",
+          "type": "uint256"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "mlDsaPublicKeyHash",
+          "type": "bytes32"
+        }
+      ],
+      "name": "resetApprovalKey",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "validatorId",
+          "type": "uint256"
+        }
+      ],
+      "name": "roleApproval",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "mlDsaPublicKeyHash",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint256",
+          "name": "registrations",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
       "type": "function"
     },
     {
@@ -1190,6 +1237,19 @@ export const DiesisEpochAuthorityAbi = [
           "type": "bool"
         }
       ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "validatorId",
+          "type": "uint256"
+        }
+      ],
+      "name": "suspendPendingValidator",
+      "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
     },
@@ -1451,6 +1511,25 @@ export const DiesisEpochAuthorityAbi = [
         },
         {
           "indexed": true,
+          "internalType": "bytes32",
+          "name": "mlDsaPublicKeyHash",
+          "type": "bytes32"
+        }
+      ],
+      "name": "ValidatorApprovalKeySet",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "validatorId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
           "internalType": "uint64",
           "name": "targetEpoch",
           "type": "uint64"
@@ -1675,6 +1754,11 @@ export const DiesisEpochAuthorityAbi = [
         }
       ],
       "name": "InvalidPreviousIdentityDigest",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidRoleApproval",
       "type": "error"
     },
     {

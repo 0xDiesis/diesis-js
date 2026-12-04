@@ -108,7 +108,7 @@ test('rejects wrong generator digest before running executable after fake verifi
         await readFile('scripts/abi-contracts.json', 'utf8'),
       ).map((contract) => ({ contract })),
       artifactRoot: root,
-      contractsRevision: 'f0f9df1408efcf9bd8b996266ec91504e5e1e372',
+      contractsRevision: '784a7dd47eab541d72aa684e4bc352db291dbc82',
       generator: {
         version: 'abi-typegen 0.9.3',
         sourceCommit: 'fbf6f7468c952863f2318a450520ac0933cbd65d',
@@ -214,7 +214,7 @@ test('whole sync --check uses direct single-target viem output and ABI-only inve
       JSON.stringify({
         selectedArtifacts: contracts.map((contract) => ({ contract })),
         artifactRoot: root,
-        contractsRevision: 'f0f9df1408efcf9bd8b996266ec91504e5e1e372',
+        contractsRevision: '784a7dd47eab541d72aa684e4bc352db291dbc82',
         generator: {
           version: 'abi-typegen 0.9.3',
           sourceCommit: 'fbf6f7468c952863f2318a450520ac0933cbd65d',

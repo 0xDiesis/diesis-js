@@ -882,6 +882,24 @@ export function useDiesisStakingCompoundRewardsForPosition(
   };
 }
 
+export function useDiesisStakingEvictInactiveValidator(
+  address: Address,
+): Omit<UseWriteContractReturnType, 'writeContract'> & {
+  write: (args: { validatorId: bigint }) => void;
+} {
+  const { writeContract, ...rest } = useWriteContract();
+  return {
+    ...rest,
+    write: (args: { validatorId: bigint }) =>
+      writeContract({
+        address,
+        abi: DiesisStakingAbi,
+        functionName: 'evictInactiveValidator',
+        args: [args.validatorId],
+      }),
+  };
+}
+
 export function useDiesisStakingExecuteKeyRecovery(
   address: Address,
 ): Omit<UseWriteContractReturnType, 'writeContract'> & {
@@ -1209,17 +1227,17 @@ export function useDiesisStakingRegisterValidator(
 export function useDiesisStakingRegisterValidatorRoleKeys(
   address: Address,
 ): Omit<UseWriteContractReturnType, 'writeContract'> & {
-  write: (args: { validatorId: bigint, targetEpoch: bigint, keys: { consensusAddress: `0x${string}`; blsPublicKey: `0x${string}`; blsProofOfPossession: `0x${string}`; mlDsaPublicKeyHash: `0x${string}`; vrfPublicKey: `0x${string}`; quicTransportAddress: `0x${string}`; relayerAddress: `0x${string}` }, proofs: { consensusSignature: `0x${string}`; blsKeyBindingSignature: `0x${string}`; mlDsaPublicKey: `0x${string}`; mlDsaKeyBindingSignature: `0x${string}`; vrfX: bigint; vrfY: bigint; vrfSignature: `0x${string}`; quicSignature: `0x${string}`; relayerSignature: `0x${string}` } }) => void;
+  write: (args: { validatorId: bigint, targetEpoch: bigint, keys: { consensusAddress: `0x${string}`; blsPublicKey: `0x${string}`; blsProofOfPossession: `0x${string}`; mlDsaPublicKeyHash: `0x${string}`; vrfPublicKey: `0x${string}`; quicTransportAddress: `0x${string}`; relayerAddress: `0x${string}` }, proofs: { consensusSignature: `0x${string}`; blsKeyBindingSignature: `0x${string}`; mlDsaPublicKey: `0x${string}`; mlDsaKeyBindingSignature: `0x${string}`; vrfX: bigint; vrfY: bigint; vrfSignature: `0x${string}`; quicSignature: `0x${string}`; relayerSignature: `0x${string}` }, approval: `0x${string}` }) => void;
 } {
   const { writeContract, ...rest } = useWriteContract();
   return {
     ...rest,
-    write: (args: { validatorId: bigint, targetEpoch: bigint, keys: { consensusAddress: `0x${string}`; blsPublicKey: `0x${string}`; blsProofOfPossession: `0x${string}`; mlDsaPublicKeyHash: `0x${string}`; vrfPublicKey: `0x${string}`; quicTransportAddress: `0x${string}`; relayerAddress: `0x${string}` }, proofs: { consensusSignature: `0x${string}`; blsKeyBindingSignature: `0x${string}`; mlDsaPublicKey: `0x${string}`; mlDsaKeyBindingSignature: `0x${string}`; vrfX: bigint; vrfY: bigint; vrfSignature: `0x${string}`; quicSignature: `0x${string}`; relayerSignature: `0x${string}` } }) =>
+    write: (args: { validatorId: bigint, targetEpoch: bigint, keys: { consensusAddress: `0x${string}`; blsPublicKey: `0x${string}`; blsProofOfPossession: `0x${string}`; mlDsaPublicKeyHash: `0x${string}`; vrfPublicKey: `0x${string}`; quicTransportAddress: `0x${string}`; relayerAddress: `0x${string}` }, proofs: { consensusSignature: `0x${string}`; blsKeyBindingSignature: `0x${string}`; mlDsaPublicKey: `0x${string}`; mlDsaKeyBindingSignature: `0x${string}`; vrfX: bigint; vrfY: bigint; vrfSignature: `0x${string}`; quicSignature: `0x${string}`; relayerSignature: `0x${string}` }, approval: `0x${string}` }) =>
       writeContract({
         address,
         abi: DiesisStakingAbi,
         functionName: 'registerValidatorRoleKeys',
-        args: [args.validatorId, args.targetEpoch, args.keys, args.proofs],
+        args: [args.validatorId, args.targetEpoch, args.keys, args.proofs, args.approval],
       }),
   };
 }
@@ -1291,6 +1309,24 @@ export function useDiesisStakingRequestUnstakeForPosition(
         abi: DiesisStakingAbi,
         functionName: 'requestUnstakeForPosition',
         args: [args.tokenId, args.requestId, args.amount],
+      }),
+  };
+}
+
+export function useDiesisStakingResetValidatorApprovalKey(
+  address: Address,
+): Omit<UseWriteContractReturnType, 'writeContract'> & {
+  write: (args: { validatorId: bigint, mlDsaPublicKeyHash: `0x${string}` }) => void;
+} {
+  const { writeContract, ...rest } = useWriteContract();
+  return {
+    ...rest,
+    write: (args: { validatorId: bigint, mlDsaPublicKeyHash: `0x${string}` }) =>
+      writeContract({
+        address,
+        abi: DiesisStakingAbi,
+        functionName: 'resetValidatorApprovalKey',
+        args: [args.validatorId, args.mlDsaPublicKeyHash],
       }),
   };
 }
@@ -1898,6 +1934,15 @@ export function useDiesisStakingUnstakeRequestedEvent(address: Address, listener
     address,
     abi: DiesisStakingAbi,
     eventName: 'UnstakeRequested',
+    onLogs: (logs) => logs.forEach(listener),
+  });
+}
+
+export function useDiesisStakingValidatorEvictedEvent(address: Address, listener: (log: any) => void) {
+  return useWatchContractEvent({
+    address,
+    abi: DiesisStakingAbi,
+    eventName: 'ValidatorEvicted',
     onLogs: (logs) => logs.forEach(listener),
   });
 }
