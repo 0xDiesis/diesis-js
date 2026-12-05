@@ -4,8 +4,10 @@ import { IDiesisIssuanceAuctionAbi } from '../../generated/viem/IDiesisIssuanceA
 
 export interface IDiesisIssuanceAuctionMethods {
   bidPerpListingV1(registration: { marketId: BytesLike; baseAsset: AddressLike; quoteAsset: AddressLike; evidenceHash: BytesLike }, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
+  bidPerpListingV2(registration: { marketId: BytesLike; baseAsset: AddressLike; quoteAsset: AddressLike; evidenceHash: BytesLike; pricingVersion: BigNumberish; priceDenominator: BigNumberish }, overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
   currentPerpListingPriceV1(overrides?: Omit<Overrides, 'value'>): Promise<bigint>;
   getPerpListingSlotV1(overrides?: Omit<Overrides, 'value'>): Promise<[bigint, bigint, bigint, bigint, string, string] & { slotStartBlock: bigint; slotLengthBlocks: bigint; initialPriceUsdc: bigint; winningPriceUsdc: bigint; currentWinner: string; registrationDigest: string }>;
+  getPerpRegistrationPricingV2(marketId: BytesLike, overrides?: Omit<Overrides, 'value'>): Promise<[bigint, bigint] & { pricingVersion: bigint; priceDenominator: bigint }>;
   settlePerpListingV1(overrides?: Omit<Overrides, 'value'>): Promise<ContractTransactionResponse>;
   filters: {
     BidAccepted(bidder?: AddressLike | null, marketId?: BytesLike | null): DeferredTopicFilter;

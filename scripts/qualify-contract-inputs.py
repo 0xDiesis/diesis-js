@@ -14,7 +14,7 @@ import tomllib
 import urllib.request
 import zipfile
 
-REVISION = '784a7dd47eab541d72aa684e4bc352db291dbc82'
+REVISION = '8e014d827e170a7b45897621158ce8e1c8fdd46f'
 SOLAR_COMMIT = 'e7a91fc70f29dc8d0c236d56a2aa7706dc2555cf'
 COMPILER_VERSION = '0.8.38+commit.e7a91fc7.solar.0.3.0'
 # forgeds, the Diesis Foundry fork, published as commit-named release archives.

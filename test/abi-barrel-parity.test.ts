@@ -97,7 +97,7 @@ describe('ABI provider entry-point parity', () => {
   )
 })
 
-describe('canonical 784a7dd4 bound-session ABI boundary', () => {
+describe('canonical 8e014d82 bound-session ABI boundary', () => {
   it.each([
     ['spot', abiBarrel.IDiesisSpotBookAbi],
     ['perpetual', abiBarrel.IDiesisPerpsBookAbi],

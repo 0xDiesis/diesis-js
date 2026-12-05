@@ -204,6 +204,24 @@ export function useIDiesisPerpDeployInitializePerpMarketV2(
   };
 }
 
+export function useIDiesisPerpDeployInitializePerpMarketV3(
+  address: Address,
+): Omit<UseWriteContractReturnType, 'writeContract'> & {
+  write: (args: { baseToken: `0x${string}`, quoteToken: `0x${string}`, tickSize: bigint, lotSize: bigint, priceDenominator: bigint, maxOpenInterest: bigint, initialMark: bigint, policy: { revision: bigint; backstopTopupBps: number; tiers: readonly { maxNotional: bigint; maxLeverage: number; maintenanceMarginBps: number }[] }, keyset: { epoch: bigint; threshold: number; signers: readonly `0x${string}`[] } }) => void;
+} {
+  const { writeContract, ...rest } = useWriteContract();
+  return {
+    ...rest,
+    write: (args: { baseToken: `0x${string}`, quoteToken: `0x${string}`, tickSize: bigint, lotSize: bigint, priceDenominator: bigint, maxOpenInterest: bigint, initialMark: bigint, policy: { revision: bigint; backstopTopupBps: number; tiers: readonly { maxNotional: bigint; maxLeverage: number; maintenanceMarginBps: number }[] }, keyset: { epoch: bigint; threshold: number; signers: readonly `0x${string}`[] } }) =>
+      writeContract({
+        address,
+        abi: IDiesisPerpDeployAbi,
+        functionName: 'initializePerpMarketV3',
+        args: [args.baseToken, args.quoteToken, args.tickSize, args.lotSize, args.priceDenominator, args.maxOpenInterest, args.initialMark, args.policy, args.keyset],
+      }),
+  };
+}
+
 export function useIDiesisPerpDeployInitiateDelist(
   address: Address,
 ): Omit<UseWriteContractReturnType, 'writeContract'> & {

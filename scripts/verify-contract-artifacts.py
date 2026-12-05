@@ -19,7 +19,7 @@ import tomllib
 import zipfile
 
 
-CONTRACTS_REVISION = '784a7dd47eab541d72aa684e4bc352db291dbc82'
+CONTRACTS_REVISION = '8e014d827e170a7b45897621158ce8e1c8fdd46f'
 GENERATOR_SOURCE = 'fbf6f7468c952863f2318a450520ac0933cbd65d'
 GENERATOR_INTEGRITY = 'sha512-65WfWmjtwff3cP031oVM1ARmyFmeCuLvTPOjHzUccVYA+4nmbym5BzARO8oLkvhTQIwsXVDJlx1CZuOItdUHkg=='
 # From checksums.json in the SRI-pinned, provenance-verified npm package.

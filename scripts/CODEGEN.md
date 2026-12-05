@@ -16,7 +16,7 @@ editing tracked outputs. It does not compile, read contracts/src/abi, invoke the
 contracts package, or default to an existing out directory.
 
 `qualify-contract-inputs.py` accepts exact contracts
-`784a7dd47eab541d72aa684e4bc352db291dbc82` on Linux x86_64 or macOS arm64.
+`8e014d827e170a7b45897621158ce8e1c8fdd46f` on Linux x86_64 or macOS arm64.
 Use a fresh copy of that revision because qualification installs the locked
 Soldeer dependencies into the checkout. Pass `--contracts`, `--work`, and
 `--environment-output` to the script and export the resulting paths before

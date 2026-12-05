@@ -426,7 +426,7 @@ and the binding, advances the generation and releases retained capacity. Expiry
 restores the key's direct identity, but capacity remains retained until explicit
 revocation. Revocation also invalidates old generation-bound schedules.
 
-Canonical contract revision `784a7dd47eab541d72aa684e4bc352db291dbc82` has
+Canonical contract revision `8e014d827e170a7b45897621158ce8e1c8fdd46f` has
 no bound-session V3 method or native DXS3 execution route.
 `prepareBoundSessionActionsTransaction`, `signBoundSessionActionsTransaction`
 and `sendBoundSessionActionsTransaction` stop with an explicit unavailable error
@@ -860,9 +860,9 @@ certified finality, and that block may still be orphaned. It does not sign an un
 hash, exchange relay action hash, ERC-4337 UserOperation hash and bundle execution
 plan hash identify different objects: query the corresponding status surface.
 
-### Read scaled spot-market pricing
+### Read scaled market pricing
 
-New spot pricing V1 markets have a distinct market ID and an immutable
+Spot and perpetual pricing V1 markets have a distinct market ID and an immutable
 `priceDenominator`. Quantities remain raw base atoms; quote notional is
 `priceTicks * (rawQuantity / priceDenominator)`. The lot grid guarantees exact
 division. Legacy markets retain denominator one and their existing identities.
@@ -882,11 +882,25 @@ and checks the complete pricing metadata against the derived market identity.
 An unavailable requested snapshot refuses; it never substitutes a newer block.
 Discovery through `getMarket` and `getMarkets` also retains pricing fields.
 
-Direct DXA2 preparation supports pricing V1 for spot placement and replacement.
-Check the connected runtime's `spotPricingVersions`, canonical market state and
-the existing activation rules before dispatch. Pricing V1 perpetual preparation
-remains unavailable. Unversioned signed spot intents and bound-session V3 do not
-acquire priced-market support through this change.
+Direct DXA2 preparation supports pricing V1 for spot and perpetual placement and
+replacement. Set `pricingVersion: 1` on a placement or
+`replacementPricingVersion: 1` on a cancel-replace. Preparation is offline and
+does not query the node. Before dispatch, check that the connected runtime lists
+version 1 in `spotPricingVersions` or `perpetualPricingVersions`, whichever
+matches the book, and check the canonical market state and activation rules.
+Unversioned signed spot intents and bound-session V3 do not support priced markets.
+
+Operators list a priced perpetual through `createPerpLifecycle`:
+`bidPricedPerpListing` commits the denominator with the listing bid, and
+`initializePricedPerpMarket` creates the market after deployment and promotion.
+Build the registration with `derivePricedMarketId`,
+`encodePricedPerpOracleSources` and `computePricedPerpDeploymentEvidence`.
+`getPerpRegistrationPricing` reads the recorded definition at the finalized
+block. The node rejects priced listings until its perpetual margin guard is active.
+
+Priced perpetual market summaries carry `isolatedRiskPolicyRevision: 1`.
+`exchange.getPerpMarginMode({ user, marketId, orderId })` returns that revision and
+the margin mode locked by the user's live position or order.
 
 ### Check ordinary native finalized inclusion
 
@@ -1057,7 +1071,7 @@ pnpm quality       # ABI drift check, lint, typecheck, format
 ```
 
 `pnpm codegen` uses independently qualified artifacts from accepted contracts
-revision `784a7dd47eab541d72aa684e4bc352db291dbc82`. Set absolute paths before
+revision `8e014d827e170a7b45897621158ce8e1c8fdd46f`. Set absolute paths before
 running code generation or quality checks:
 
 ```bash

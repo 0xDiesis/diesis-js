@@ -14,22 +14,29 @@ import {
   IDiesisPerpDeployAbi,
 } from '../src/abi/index.js'
 import * as addresses from '../src/addresses.js'
+import { derivePricedMarketId } from '../src/exchange/market-pricing.js'
 import {
+  computePricedPerpDeploymentEvidence,
+  computePricedPerpRegistrationDigest,
   computeUnpricedPerpDeploymentEvidence,
   computeUnpricedPerpRegistrationDigest,
   createPerpLifecycle,
   createUnpricedPerpRegistration,
   currentPerpListingPrice,
+  encodePricedPerpOracleSources,
   getPerpDeploymentState,
   getPerpListingSlot,
+  getPerpRegistrationPricing,
   PERP_CANONICAL_USDC,
   PERP_OPERATOR_BOND_VALUE,
   perpMarketId,
   type InitializeBasicPerpMarketParams,
   type InitializePolicyPerpMarketParams,
+  type InitializePricedPerpMarketParams,
   type PerpLifecycleAttempt,
   type PerpLifecycleReader,
   type PerpLifecycleWallet,
+  type PricedPerpRegistration,
 } from '../src/exchange/perp-lifecycle.js'
 
 const owner = '0x1111111111111111111111111111111111111111' as Address
@@ -70,6 +77,39 @@ const initialV2: InitializePolicyPerpMarketParams = {
     ],
   },
   keyset: { epoch: 1n, threshold: 1, signers: [owner] },
+}
+
+const priceDenominator = 1_000n
+const pricedMarketId = derivePricedMarketId(base, PERP_CANONICAL_USDC, 1, {
+  pricingVersion: 1,
+  priceDenominator,
+})
+const pricedPayload = {
+  ...payload,
+  sourceList: encodePricedPerpOracleSources({
+    baseDecimals: 18,
+    priceDenominator,
+    tickSize: 5n,
+    sourceSetHash: slotId,
+  }),
+}
+const pricedRegistration: PricedPerpRegistration = {
+  marketId: pricedMarketId,
+  baseAsset: base,
+  quoteAsset: PERP_CANONICAL_USDC,
+  evidenceHash: computePricedPerpDeploymentEvidence({
+    ...pricedPayload,
+    marketId: pricedMarketId,
+    priceDenominator,
+  }),
+  pricingVersion: 1,
+  priceDenominator,
+}
+const initialV3: InitializePricedPerpMarketParams = {
+  ...initialV2,
+  lotSize: 2_000n,
+  priceDenominator,
+  maxOpenInterest: 10_000n,
 }
 
 function clients() {
@@ -185,6 +225,138 @@ describe('perpetual lifecycle commitments', () => {
         signatures: '0x00',
       }),
     ).toThrow('64 KiB')
+  })
+})
+
+describe('priced perpetual lifecycle', () => {
+  it('matches native packed evidence and registration preimages', () => {
+    const denominator = Buffer.alloc(8)
+    denominator.writeBigUInt64BE(priceDenominator)
+    const tick = Buffer.alloc(8)
+    tick.writeBigUInt64BE(5n)
+    expect(pricedPayload.sourceList).toBe(
+      `0x${Buffer.concat([
+        new Uint8Array([1, 18]),
+        denominator,
+        tick,
+        Buffer.from(slotId.slice(2), 'hex'),
+      ]).toString('hex')}`,
+    )
+    expect(pricedRegistration.evidenceHash).toBe(
+      digest([
+        Buffer.from('DiesisPerpDeploy.V2.DeploymentEvidence'),
+        pricedMarketId,
+        new Uint8Array([1]),
+        denominator,
+        keccak256(pricedPayload.sourceList),
+        keccak256(pricedPayload.metadata),
+        keccak256(pricedPayload.signatures),
+      ]),
+    )
+    expect(computePricedPerpRegistrationDigest(pricedRegistration)).toBe(
+      digest([
+        Buffer.from('DiesisIssuanceAuction.PerpRegistrationV2'),
+        pricedMarketId,
+        base,
+        PERP_CANONICAL_USDC,
+        pricedRegistration.evidenceHash,
+        new Uint8Array([1]),
+        denominator,
+      ]),
+    )
+  })
+
+  it('sends the priced bid and initialization through the generated ABIs', async () => {
+    const { context, wallet } = clients()
+    const lifecycle = createPerpLifecycle(context)
+    const sent = () =>
+      wallet.sendTransaction.mock.lastCall![0] as PerpLifecycleAttempt
+
+    await lifecycle.bidPricedPerpListing(pricedRegistration)
+    expect(sent()).toMatchObject({
+      to: addresses.DIESIS_ISSUANCE_AUCTION,
+      value: 0n,
+    })
+    expect(sent().data.slice(0, 10)).toBe('0xef6ef3f2')
+    expect(
+      decodeFunctionData({ abi: IDiesisIssuanceAuctionAbi, data: sent().data }),
+    ).toEqual({
+      functionName: 'bidPerpListingV2',
+      args: [
+        { ...pricedRegistration, quoteAsset: getAddress(PERP_CANONICAL_USDC) },
+      ],
+    })
+
+    await lifecycle.initializePricedPerpMarket(initialV3)
+    expect(sent()).toMatchObject({
+      to: addresses.DIESIS_PERP_DEPLOY,
+      value: 0n,
+    })
+    expect(sent().data.slice(0, 10)).toBe('0xd14fa883')
+    expect(
+      decodeFunctionData({ abi: IDiesisPerpDeployAbi, data: sent().data }),
+    ).toEqual({
+      functionName: 'initializePerpMarketV3',
+      args: [
+        base,
+        getAddress(PERP_CANONICAL_USDC),
+        5n,
+        2_000n,
+        priceDenominator,
+        10_000n,
+        100n,
+        initialV3.policy,
+        initialV3.keyset,
+      ],
+    })
+  })
+
+  it('rejects mismatched identities and raw grids before estimation', async () => {
+    const { context, reader } = clients()
+    const lifecycle = createPerpLifecycle(context)
+    for (const params of [
+      { ...pricedRegistration, marketId: registration.marketId },
+      { ...pricedRegistration, priceDenominator: 10n },
+      { ...pricedRegistration, pricingVersion: 0 as unknown as 1 },
+    ])
+      await expect(lifecycle.bidPricedPerpListing(params)).rejects.toThrow()
+    for (const params of [
+      { ...initialV3, lotSize: 1_500n },
+      { ...initialV3, maxOpenInterest: 11_000n },
+      { ...initialV3, maxOpenInterest: (1n << 64n) * 2_000n },
+      { ...initialV3, priceDenominator: 0n },
+      { ...initialV3, initialMark: 101n },
+    ])
+      await expect(
+        lifecycle.initializePricedPerpMarket(params),
+      ).rejects.toThrow()
+    expect(reader.estimateGas).not.toHaveBeenCalled()
+  })
+
+  it('reads the registered price definition at the finalized block', async () => {
+    const { context, reader } = clients()
+    const read = reader.readContract as ReturnType<typeof vi.fn>
+    read.mockResolvedValueOnce([1, priceDenominator])
+    await expect(
+      getPerpRegistrationPricing(context.publicClient, pricedMarketId),
+    ).resolves.toEqual([1, priceDenominator])
+    expect(read.mock.lastCall![0]).toMatchObject({
+      address: addresses.DIESIS_ISSUANCE_AUCTION,
+      abi: IDiesisIssuanceAuctionAbi,
+      functionName: 'getPerpRegistrationPricingV2',
+      args: [pricedMarketId],
+      blockTag: 'finalized',
+    })
+    for (const invalid of [
+      [2, priceDenominator],
+      [1, 0n],
+      [0, 10n],
+    ]) {
+      read.mockResolvedValueOnce(invalid)
+      await expect(
+        getPerpRegistrationPricing(context.publicClient, pricedMarketId),
+      ).rejects.toThrow()
+    }
   })
 })
 

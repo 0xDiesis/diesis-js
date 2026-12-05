@@ -17,3 +17,11 @@ export type IDiesisIssuanceAuctionBidPerpListingV1Params = {
   registration: { marketId: `0x${string}`; baseAsset: `0x${string}`; quoteAsset: `0x${string}`; evidenceHash: `0x${string}` };
 };
 
+/**
+ * Place a canonical-USDC bid bound to one Pricing V1 registration.      `bidPerpListingV1`. Reverts until the perpetual margin guard is active.
+ * @dev Uses the same slot, price, escrow and settlement as
+ */
+export type IDiesisIssuanceAuctionBidPerpListingV2Params = {
+  registration: { marketId: `0x${string}`; baseAsset: `0x${string}`; quoteAsset: `0x${string}`; evidenceHash: `0x${string}`; pricingVersion: number; priceDenominator: bigint };
+};
+

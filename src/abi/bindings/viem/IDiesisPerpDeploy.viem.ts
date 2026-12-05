@@ -108,6 +108,22 @@ export type IDiesisPerpDeployInitializePerpMarketV2Params = {
 };
 
 /**
+ * Atomically initialize a Pricing V1 market and its first policy/keyset.      registration. `lotSize` and `maxOpenInterest` are raw base atoms.      Emits `PerpMarketInitializedV2`.
+ * @dev `priceDenominator` must match the settled `bidPerpListingV2`
+ */
+export type IDiesisPerpDeployInitializePerpMarketV3Params = {
+  baseToken: `0x${string}`;
+  quoteToken: `0x${string}`;
+  tickSize: bigint;
+  lotSize: bigint;
+  priceDenominator: bigint;
+  maxOpenInterest: bigint;
+  initialMark: bigint;
+  policy: { revision: bigint; backstopTopupBps: number; tiers: readonly { maxNotional: bigint; maxLeverage: number; maintenanceMarginBps: number }[] };
+  keyset: { epoch: bigint; threshold: number; signers: readonly `0x${string}`[] };
+};
+
+/**
  * Operator-initiated voluntary delist. Opens a 30-day backstop         claim window before the bond becomes release-eligible.      or with `NoSuchMarket` if `marketId` is unknown.
  * @dev Reverts with `InvalidStateTransition` if the market is not `Live`,
  */

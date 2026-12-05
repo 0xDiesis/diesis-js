@@ -21,7 +21,7 @@
   calls. The native `exchange_deployPerp` RPC accepts a signed envelope and returns
   an action hash and status; the removed helper sent a different payload and expected
   a market ID. `createPerpLifecycle` supplies ordinary operator listing, bond, deployment,
-  promotion and V1/V2 initialization transactions using generated contract ABIs.
+  promotion and V1/V2/V3 initialization transactions using generated contract ABIs.
   It estimates gas, reads the pending nonce and checks the wallet context before
   dispatch. Its queue coordinates only calls made through that lifecycle instance.
 - Exchange type migration: `PerpDeploymentState` is now a flat storage record,
@@ -30,13 +30,16 @@
   of the former aggregate `available`, `lockedInOrders` and `lockedInMargin` fields.
   `TokenBalance`, `FundingRateInfo`, `InsuranceFundStatus` and `MarkPrice` amounts
   use `bigint`. Unsafe JSON numbers are rejected instead of silently rounded.
-- Pricing arithmetic and explicit `pricingVersion: 1` DXA2 encoding are prospective
-  source support. Node `44bed910b4fd18c29e287ecd49a12982a90ac5bb` rejects their
-  `0x04` flag. Transaction preparation, signing and submission reject version 1
-  until the coordinated native implementation and cross-language admission vectors
-  are qualified. Raw encoding remains available for independent fixtures. Omitted or zero pricing
-  versions retain legacy DXA2 bytes. Priced registration, initialization and RPC
-  reads remain pending native interfaces and qualified generated contract artifacts.
+- DXA2 transactions accept explicit `pricingVersion: 1` on the spot and perpetual
+  books. Check `spotPricingVersions` or `perpetualPricingVersions` in the runtime
+  capabilities before dispatch. Omitted or zero pricing versions retain legacy
+  DXA2 bytes.
+- `createPerpLifecycle` adds `bidPricedPerpListing` and `initializePricedPerpMarket`
+  for Pricing V1 perpetuals. `getPerpRegistrationPricing` reads a listing's recorded
+  price definition.
+- `exchange.getPerpMarginMode` reads the margin mode locked by a live perpetual
+  position or order. Positions and market summaries expose `marginMode` and the
+  isolated risk revision. `ExchangeReasonCode` adds `UnsupportedMarginMode`.
 
 - Public ABI barrels now export AssociationVerifierV1Abi, DiesisEpochAuthorityAbi,
   TransferVerifierV1Abi and WithdrawVerifierV1Abi alongside the existing contracts.

@@ -105,7 +105,7 @@ describe('canonical contract boundary for bound-session submission', () => {
       expect(() =>
         prepareBoundSessionActionsTransaction({ ...parameters, book }),
       ).toThrow(
-        /bound-session submission is unavailable in canonical contract revision 784a7dd4/,
+        /bound-session submission is unavailable in canonical contract revision 8e014d82/,
       )
     },
   )

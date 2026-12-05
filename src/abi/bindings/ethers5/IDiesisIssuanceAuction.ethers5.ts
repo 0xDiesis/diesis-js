@@ -4,8 +4,10 @@ import { IDiesisIssuanceAuctionAbi } from '../../generated/viem/IDiesisIssuanceA
 
 export interface IDiesisIssuanceAuctionContract extends ethers.Contract {
   bidPerpListingV1(registration: { marketId: BytesLike; baseAsset: string; quoteAsset: string; evidenceHash: BytesLike }, overrides?: Overrides): Promise<ethers.ContractTransaction>;
+  bidPerpListingV2(registration: { marketId: BytesLike; baseAsset: string; quoteAsset: string; evidenceHash: BytesLike; pricingVersion: BigNumberish; priceDenominator: BigNumberish }, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   currentPerpListingPriceV1(overrides?: CallOverrides): Promise<BigNumber>;
   getPerpListingSlotV1(overrides?: CallOverrides): Promise<[BigNumber, BigNumber, BigNumber, BigNumber, string, string] & { slotStartBlock: BigNumber; slotLengthBlocks: BigNumber; initialPriceUsdc: BigNumber; winningPriceUsdc: BigNumber; currentWinner: string; registrationDigest: string }>;
+  getPerpRegistrationPricingV2(marketId: BytesLike, overrides?: CallOverrides): Promise<[number, BigNumber] & { pricingVersion: number; priceDenominator: BigNumber }>;
   settlePerpListingV1(overrides?: Overrides): Promise<ethers.ContractTransaction>;
   filters: {
     BidAccepted(bidder?: string | null, marketId?: BytesLike | null): ethers.EventFilter;

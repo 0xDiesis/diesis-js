@@ -161,7 +161,7 @@ function validateSessionKey(
 }
 
 /**
- * Validate the offline wrapper and fail closed. Canonical contracts at 784a7dd4
+ * Validate the offline wrapper and fail closed. Canonical contracts at 8e014d82
  * expose no bound-session V3 method. This never substitutes unbound V2 calldata.
  */
 export function prepareBoundSessionActionsTransaction(
@@ -182,7 +182,7 @@ export function prepareBoundSessionActionsTransaction(
     throw new Error(`unknown exchange book ${String(parameters.book)}`)
   }
   throw new Error(
-    'bound-session submission is unavailable in canonical contract revision 784a7dd47eab541d72aa684e4bc352db291dbc82',
+    'bound-session submission is unavailable in canonical contract revision 8e014d827e170a7b45897621158ce8e1c8fdd46f',
   )
 }
 

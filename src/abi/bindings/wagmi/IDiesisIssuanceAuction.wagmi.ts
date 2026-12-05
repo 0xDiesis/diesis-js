@@ -21,6 +21,15 @@ export function useIDiesisIssuanceAuctionGetPerpListingSlotV1(address: Address) 
   });
 }
 
+export function useIDiesisIssuanceAuctionGetPerpRegistrationPricingV2(address: Address, args: { marketId: `0x${string}` }) {
+  return useReadContract({
+    address,
+    abi: IDiesisIssuanceAuctionAbi,
+    functionName: 'getPerpRegistrationPricingV2',
+    args: [args.marketId],
+  });
+}
+
 // ── Write hooks ────────────────────────────────────────────────────────
 
 export function useIDiesisIssuanceAuctionBidPerpListingV1(
@@ -36,6 +45,24 @@ export function useIDiesisIssuanceAuctionBidPerpListingV1(
         address,
         abi: IDiesisIssuanceAuctionAbi,
         functionName: 'bidPerpListingV1',
+        args: [args.registration],
+      }),
+  };
+}
+
+export function useIDiesisIssuanceAuctionBidPerpListingV2(
+  address: Address,
+): Omit<UseWriteContractReturnType, 'writeContract'> & {
+  write: (args: { registration: { marketId: `0x${string}`; baseAsset: `0x${string}`; quoteAsset: `0x${string}`; evidenceHash: `0x${string}`; pricingVersion: number; priceDenominator: bigint } }) => void;
+} {
+  const { writeContract, ...rest } = useWriteContract();
+  return {
+    ...rest,
+    write: (args: { registration: { marketId: `0x${string}`; baseAsset: `0x${string}`; quoteAsset: `0x${string}`; evidenceHash: `0x${string}`; pricingVersion: number; priceDenominator: bigint } }) =>
+      writeContract({
+        address,
+        abi: IDiesisIssuanceAuctionAbi,
+        functionName: 'bidPerpListingV2',
         args: [args.registration],
       }),
   };

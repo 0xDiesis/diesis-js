@@ -10,8 +10,10 @@ import {
 } from './market-pricing.js'
 import type {
   IDiesisIssuanceAuctionBidPerpListingV1Params,
+  IDiesisIssuanceAuctionBidPerpListingV2Params,
   IDiesisPerpDeployInitializePerpMarketV1Params,
   IDiesisPerpDeployInitializePerpMarketV2Params,
+  IDiesisPerpDeployInitializePerpMarketV3Params,
 } from '../abi/bindings/viem/index.js'
 import {
   concatHex,
@@ -19,7 +21,6 @@ import {
   encodePacked,
   isAddress,
   keccak256,
-  parseAbi,
   stringToHex,
   type Address,
   type Chain,
@@ -37,13 +38,6 @@ export const PERP_OPERATOR_BOND_VALUE = 50_000n * 10n ** 18n
 const UINT64_MAX = (1n << 64n) - 1n
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000'
 const ZERO_HASH = `0x${'00'.repeat(32)}`
-const PRICED_LISTING_ABI = parseAbi([
-  'function bidPerpListingV2((bytes32 marketId, address baseAsset, address quoteAsset, bytes32 evidenceHash, uint8 pricingVersion, uint64 priceDenominator) registration)',
-  'function getPerpRegistrationPricingV2(bytes32 marketId) view returns (uint8 pricingVersion, uint64 priceDenominator)',
-])
-const PRICED_INITIALIZATION_ABI = parseAbi([
-  'function initializePerpMarketV3(address baseToken, address quoteToken, uint64 tickSize, uint64 lotSize, uint64 priceDenominator, uint256 maxOpenInterest, uint256 initialMark, (uint64 revision, uint16 backstopTopupBps, (uint64 maxNotional, uint8 maxLeverage, uint16 maintenanceMarginBps)[] tiers) policy, (uint64 epoch, uint8 threshold, address[] signers) keyset) returns (bytes32 marketId)',
-])
 
 export interface UnpricedPerpDeploymentEvidence {
   sourceList: Hex
@@ -64,13 +58,11 @@ export type InitializeBasicPerpMarketParams =
 export type InitializePolicyPerpMarketParams =
   IDiesisPerpDeployInitializePerpMarketV2Params
 export type InitializePricedPerpMarketParams =
-  InitializePolicyPerpMarketParams & {
-    priceDenominator: bigint
+  IDiesisPerpDeployInitializePerpMarketV3Params
+export type PricedPerpRegistration =
+  IDiesisIssuanceAuctionBidPerpListingV2Params['registration'] & {
+    pricingVersion: 1
   }
-export type PricedPerpRegistration = UnpricedPerpRegistration & {
-  pricingVersion: 1
-  priceDenominator: bigint
-}
 
 /** Deployment commitment to the oracle units and ordered source registry. */
 export function encodePricedPerpOracleSources(params: {
@@ -180,7 +172,7 @@ export async function getPerpRegistrationPricing(
   commitment(marketId, 'marketId')
   const result = await client.readContract({
     address: addresses.DIESIS_ISSUANCE_AUCTION,
-    abi: PRICED_LISTING_ABI,
+    abi: IDiesisIssuanceAuctionAbi,
     functionName: 'getPerpRegistrationPricingV2',
     args: [marketId],
     blockTag: 'finalized',
@@ -265,7 +257,7 @@ function evidence(params: UnpricedPerpDeploymentEvidence): void {
   if (total > 64 * 1024) throw new Error('Deployment evidence exceeds 64 KiB')
 }
 
-/** Legacy perpetual identity only. Priced identities require their own native contract. */
+/** Legacy perpetual identity only. Use derivePricedMarketId for priced markets. */
 export function perpMarketId(baseAsset: Address, quoteAsset: Address): Hex {
   assets(baseAsset, quoteAsset)
   return keccak256(
@@ -400,8 +392,8 @@ function initialization(
   params: InitializeBasicPerpMarketParams | InitializePolicyPerpMarketParams,
 ): void {
   assets(params.baseToken, params.quoteToken)
-  // Both existing native initializers require u64 values for these uint256 ABI fields.
-  // Priced initialization is a separate selector and must carry its own constraints.
+  // Native initializers require u64 values for these uint256 ABI fields. Priced
+  // initialization passes open interest in canonical units of priceDenominator atoms.
   for (const name of [
     'tickSize',
     'lotSize',
@@ -544,7 +536,7 @@ export function createPerpLifecycle({
       return submit(
         addresses.DIESIS_ISSUANCE_AUCTION,
         encodeFunctionData({
-          abi: PRICED_LISTING_ABI,
+          abi: IDiesisIssuanceAuctionAbi,
           functionName: 'bidPerpListingV2',
           args: [registration],
         }),
@@ -578,7 +570,7 @@ export function createPerpLifecycle({
       return submit(
         addresses.DIESIS_PERP_DEPLOY,
         encodeFunctionData({
-          abi: PRICED_INITIALIZATION_ABI,
+          abi: IDiesisPerpDeployAbi,
           functionName: 'initializePerpMarketV3',
           args: [
             baseToken,

@@ -31,7 +31,7 @@ export async function codegenInputs() {
     manifest,
   ])
   const proof = JSON.parse(await readFile(manifest, 'utf8'))
-  if (proof.contractsRevision !== '784a7dd47eab541d72aa684e4bc352db291dbc82')
+  if (proof.contractsRevision !== '8e014d827e170a7b45897621158ce8e1c8fdd46f')
     throw new Error('Wrong contracts revision')
   if ((await realpath(proof.artifactRoot)) !== artifacts)
     throw new Error('Artifact root mismatch')

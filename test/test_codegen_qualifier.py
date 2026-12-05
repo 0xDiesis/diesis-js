@@ -13,7 +13,7 @@ module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 
 class QualifierTests(unittest.TestCase):
     def test_exact_source_and_release_tuple(self):
-        self.assertEqual(module.REVISION,'784a7dd47eab541d72aa684e4bc352db291dbc82')
+        self.assertEqual(module.REVISION,'8e014d827e170a7b45897621158ce8e1c8fdd46f')
         self.assertEqual(module.GENERATOR_COMMIT,'fbf6f7468c952863f2318a450520ac0933cbd65d')
     def test_zip_bytes_manifest_and_traversal(self):
         stream=io.BytesIO()

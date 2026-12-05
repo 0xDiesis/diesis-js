@@ -36,6 +36,51 @@ export const IDiesisIssuanceAuctionAbi = [
       "type": "function"
     },
     {
+      "inputs": [
+        {
+          "components": [
+            {
+              "internalType": "bytes32",
+              "name": "marketId",
+              "type": "bytes32"
+            },
+            {
+              "internalType": "address",
+              "name": "baseAsset",
+              "type": "address"
+            },
+            {
+              "internalType": "address",
+              "name": "quoteAsset",
+              "type": "address"
+            },
+            {
+              "internalType": "bytes32",
+              "name": "evidenceHash",
+              "type": "bytes32"
+            },
+            {
+              "internalType": "uint8",
+              "name": "pricingVersion",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint64",
+              "name": "priceDenominator",
+              "type": "uint64"
+            }
+          ],
+          "internalType": "struct IDiesisIssuanceAuction.PerpRegistrationV2",
+          "name": "registration",
+          "type": "tuple"
+        }
+      ],
+      "name": "bidPerpListingV2",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
       "inputs": [],
       "name": "currentPerpListingPriceV1",
       "outputs": [
@@ -88,6 +133,30 @@ export const IDiesisIssuanceAuctionAbi = [
           "internalType": "struct IDiesisIssuanceAuction.PerpListingSlotV1",
           "name": "",
           "type": "tuple"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "marketId",
+          "type": "bytes32"
+        }
+      ],
+      "name": "getPerpRegistrationPricingV2",
+      "outputs": [
+        {
+          "internalType": "uint8",
+          "name": "pricingVersion",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint64",
+          "name": "priceDenominator",
+          "type": "uint64"
         }
       ],
       "stateMutability": "view",
