@@ -5,16 +5,16 @@
       "id": 1980,
       "name": "Diesis",
       "nativeCurrency": { "name": "DS", "symbol": "DS", "decimals": 18 },
-      "rpcUrl": "https://rpc.diesis.xyz",
-      "explorerUrl": "https://explorer.diesis.xyz",
+      "rpcUrl": "https://rpc.0xdiesis.com",
+      "explorerUrl": "https://explorer.0xdiesis.com",
       "testnet": false
     },
     "testnet": {
       "id": 19803,
       "name": "Diesis Testnet",
       "nativeCurrency": { "name": "DS", "symbol": "DS", "decimals": 18 },
-      "rpcUrl": "https://rpc.testnet.diesis.xyz",
-      "explorerUrl": "https://explorer.testnet.diesis.xyz",
+      "rpcUrl": "https://rpc.testnet.0xdiesis.com",
+      "explorerUrl": "https://explorer.testnet.0xdiesis.com",
       "testnet": true
     }
   },

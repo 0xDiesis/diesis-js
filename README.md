@@ -1010,7 +1010,7 @@ import { connectDiesisStaking, diesisContracts } from '@diesis/sdk/abi/ethers'
 
 const signer = new Wallet(
   privateKey,
-  new JsonRpcProvider('https://rpc.diesis.xyz'),
+  new JsonRpcProvider('https://rpc.0xdiesis.com'),
 )
 const staking = connectDiesisStaking(diesisContracts.staking.address, signer)
 
@@ -1032,7 +1032,7 @@ write({ toValidatorId: 1n }, { value: parseEther('100') })
 import { Web3 } from 'web3'
 import { createDiesisStaking, diesisContracts } from '@diesis/sdk/abi/web3js'
 
-const web3 = new Web3('https://rpc.diesis.xyz')
+const web3 = new Web3('https://rpc.0xdiesis.com')
 const staking = createDiesisStaking(web3, diesisContracts.staking.address)
 const rewards = await staking.methods.unclaimedRewards(42n).call() // bigint
 ```

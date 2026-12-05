@@ -9,10 +9,10 @@ const mainnet = {
   name: 'Diesis',
   nativeCurrency: { name: 'DS', symbol: 'DS', decimals: 18 },
   rpcUrls: {
-    default: { http: ['https://rpc.diesis.xyz'] },
+    default: { http: ['https://rpc.0xdiesis.com'] },
   },
   blockExplorers: {
-    default: { name: 'Diesis Explorer', url: 'https://explorer.diesis.xyz' },
+    default: { name: 'Diesis Explorer', url: 'https://explorer.0xdiesis.com' },
   },
 } as const satisfies Chain
 
@@ -21,12 +21,12 @@ const testnet = {
   name: 'Diesis Testnet',
   nativeCurrency: { name: 'DS', symbol: 'DS', decimals: 18 },
   rpcUrls: {
-    default: { http: ['https://rpc.testnet.diesis.xyz'] },
+    default: { http: ['https://rpc.testnet.0xdiesis.com'] },
   },
   blockExplorers: {
     default: {
       name: 'Diesis Testnet Explorer',
-      url: 'https://explorer.testnet.diesis.xyz',
+      url: 'https://explorer.testnet.0xdiesis.com',
     },
   },
   testnet: true,
