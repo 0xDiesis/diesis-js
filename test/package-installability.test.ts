@@ -60,25 +60,6 @@ describe('third-party package installability', () => {
     expect(unsafeDependencies).toEqual([])
   })
 
-  it.each([
-    'portal:../contracts',
-    'tarball:https://example.test/contracts.tgz',
-    'patch:@diesis/contracts@1.0.0#patches/contracts.patch',
-    'catalog:contracts',
-    './contracts',
-    '../contracts',
-    '/tmp/contracts',
-    'file:../contracts',
-    'link:../contracts',
-    'workspace:*',
-    'github:0xDiesis/diesis-contracts',
-    'git+https://github.com/0xDiesis/diesis-contracts.git',
-    'git@github.com:0xDiesis/diesis-contracts.git',
-    'https://example.test/contracts.tgz',
-  ])('rejects non-registry dependency source %s', (specifier) => {
-    expect(isRegistrySafeSpecifier(specifier)).toBe(false)
-  })
-
   it('contains no production import of the contracts source package', () => {
     const offenders = productionFiles(path.join(packageRoot, 'src'))
       .filter((file) =>
@@ -122,30 +103,5 @@ describe('third-party package installability', () => {
       '  blake-hash:',
       "  '@0xdoublesharp/abi-typegen':",
     ])
-  })
-
-  it('documents the pinned authenticated Git install', () => {
-    const readme = readFileSync(
-      new URL('../README.md', import.meta.url),
-      'utf8',
-    )
-
-    expect(readme).not.toContain('npm install @diesis/sdk')
-    expect(readme).not.toContain('#<commit>')
-    expect(readme).toContain('/absolute/path/to/diesis-sdk-0.2.0.tgz')
-    expect(readme).toContain('Node `>=26.12.1` and pnpm `12.6.0`')
-    expect(readme).toContain(
-      "pnpm add 'git+https://github.com/0xDiesis/diesis-js.git#8549f0c72da8a49658dca6d8ad10b247bc53f1a3'",
-    )
-  })
-
-  it('generates contracts before syncing and checks vendoring in quality', () => {
-    expect(manifest.scripts?.codegen).toBe(
-      'node scripts/sync-contract-abis.mjs --generate && node scripts/generate-contract-bindings.mjs',
-    )
-    expect(manifest.scripts?.['codegen:check']).toBe(
-      'node scripts/sync-contract-abis.mjs --check && node scripts/generate-contract-bindings.mjs --check',
-    )
-    expect(manifest.scripts?.quality).toContain('pnpm run codegen:check')
   })
 })

@@ -16,6 +16,7 @@ const declarations = `export interface LegacyRead { id: number }
 export interface ControlRead { value: bigint }
 export interface CustodyRead { balance: bigint }
 export interface BoundSessionRead { authorizationGeneration: bigint }
+export interface PatronageRead { grantBalance: bigint }
 `
 
 async function withPackageFixture(check) {
@@ -29,16 +30,23 @@ async function withPackageFixture(check) {
         import: './dist/exchange/index.js',
         types: './dist/exchange/index.d.ts',
       },
+      './patronage': {
+        import: './dist/patronage/index.js',
+        types: './dist/patronage/index.d.ts',
+      },
     },
   }
   const files = {
     'package.json': JSON.stringify(manifest),
     'src/index.ts': declarations,
     'src/exchange/index.ts': declarations,
+    'src/patronage/index.ts': declarations,
     'dist/index.d.ts': declarations,
     'dist/exchange/index.d.ts': declarations,
+    'dist/patronage/index.d.ts': declarations,
     'dist/index.js': 'export {}\n',
     'dist/exchange/index.js': 'export {}\n',
+    'dist/patronage/index.js': 'export {}\n',
     'test/types/exchange-consumer.ts': `import type { LegacyRead } from '@diesis/sdk'
 import type { LegacyRead as ExchangeLegacyRead } from '@diesis/sdk/exchange'
 const legacy: LegacyRead = { id: 1 }
@@ -62,6 +70,13 @@ void balance
 const bound: BoundSessionRead = { authorizationGeneration: 3n }
 const generation: bigint = bound.authorizationGeneration
 void generation
+`,
+    'test/types/patronage-reads-consumer.ts': `import type { PatronageRead } from '../../src/index.js'
+import type { PatronageRead as SubpathPatronageRead } from '../../src/patronage/index.js'
+const rootPatronage: PatronageRead = { grantBalance: 4n }
+const subpathPatronage: SubpathPatronageRead = rootPatronage
+const grantBalance: bigint = subpathPatronage.grantBalance
+void grantBalance
 `,
     // A similarly named directory belongs to another task and must survive.
     '.read-consumers-retained/evidence.txt':
@@ -111,96 +126,62 @@ async function preservingFixture(root, check) {
   }
 }
 
-async function rejectsCompilerError(root, targetedDiagnostic) {
-  await preservingFixture(root, async () => {
-    await assert.rejects(checkReadConsumers(root), (error) => {
-      const diagnostics = [error.message, error.stdout, error.stderr]
-        .filter((value) => typeof value === 'string')
-        .join('\n')
-        .replaceAll('\\', '/')
-      assert.match(diagnostics, /error TS\d+:/)
-      assert.match(diagnostics, targetedDiagnostic)
-      return true
-    })
-  })
-}
-
-test('accepts valid source and both built package entries and removes only its temporary files', async () => {
+test('accepts valid source and built package entries and removes only its temporary files', async () => {
   await withPackageFixture(async (root) => {
     await preservingFixture(root, () => checkReadConsumers(root))
   })
 })
 
-test('rejects incompatible read declarations exposed only by the built root', async () => {
-  await withPackageFixture(async (root) => {
+test('rejects source drift, built declaration drift, and missing NodeNext package exports', async () => {
+  await withPackageFixture(async (root, manifest) => {
+    // Orthogonal faults exercised in a single tsc invocation:
+    // 1. Built root drift on ControlRead and BoundSessionRead
     await writeFile(
       path.join(root, 'dist/index.d.ts'),
-      declarations.replace('value: bigint', 'value: string'),
+      declarations
+        .replace('value: bigint', 'value: string')
+        .replace(
+          'authorizationGeneration: bigint',
+          'authorizationGeneration: string',
+        ),
     )
-    await rejectsCompilerError(
-      root,
-      /\.read-consumers-[^/\s]+\/control-root\.ts\(\d+,\d+\): error TS2322:.*(?:bigint.*string|string.*bigint)/,
-    )
-  })
-})
-
-test('rejects a read interface missing only from the built exchange barrel', async () => {
-  await withPackageFixture(async (root) => {
+    // 2. Built exchange missing CustodyRead + drift on BoundSessionRead
     await writeFile(
       path.join(root, 'dist/exchange/index.d.ts'),
-      declarations.replace(
-        'export interface CustodyRead { balance: bigint }\n',
-        '',
-      ),
+      declarations
+        .replace('export interface CustodyRead { balance: bigint }\n', '')
+        .replace(
+          'authorizationGeneration: bigint',
+          'authorizationGeneration: string',
+        ),
     )
-    await rejectsCompilerError(
-      root,
-      /\.read-consumers-[^/\s]+\/custody-exchange\.ts\(\d+,\d+\): error TS2305:.*CustodyRead/,
-    )
-  })
-})
-
-test('uses NodeNext package exports even when the exchange declaration still exists', async () => {
-  await withPackageFixture(async (root, manifest) => {
-    delete manifest.exports['./exchange']
-    await writeFile(path.join(root, 'package.json'), JSON.stringify(manifest))
-    await rejectsCompilerError(
-      root,
-      /error TS2307: Cannot find module '@diesis\/sdk\/exchange'/,
-    )
-  })
-})
-
-test('rejects an incompatible original source consumer while built declarations remain valid', async () => {
-  await withPackageFixture(async (root) => {
+    // 3. Original source consumer drift while built root declaration stays valid
     await writeFile(
       path.join(root, 'src/exchange/index.ts'),
       declarations.replace('balance: bigint', 'balance: string'),
     )
-    await rejectsCompilerError(
-      root,
-      /test\/types\/custody-read-consumer\.ts\(\d+,\d+\): error TS2322:.*(?:bigint.*string|string.*bigint)/,
-    )
-  })
-})
+    // 4. NodeNext package export removed even while dist/patronage/index.d.ts remains
+    delete manifest.exports['./patronage']
+    await writeFile(path.join(root, 'package.json'), JSON.stringify(manifest))
 
-for (const entry of ['root', 'exchange']) {
-  test(`rejects bound-session drift exposed only by built ${entry}`, async () => {
-    await withPackageFixture(async (root) => {
-      await writeFile(
-        path.join(
-          root,
-          entry === 'root' ? 'dist/index.d.ts' : 'dist/exchange/index.d.ts',
-        ),
-        declarations.replace(
-          'authorizationGeneration: bigint',
-          'authorizationGeneration: string',
-        ),
-      )
-      await rejectsCompilerError(
-        root,
-        /bound-session-(?:root|exchange)\.ts\(\d+,\d+\): error TS2322:/,
-      )
+    await preservingFixture(root, async () => {
+      await assert.rejects(checkReadConsumers(root), (error) => {
+        const diagnostics = [error.message, error.stdout, error.stderr]
+          .filter((value) => typeof value === 'string')
+          .join('\n')
+          .replaceAll('\\', '/')
+        for (const expected of [
+          /\.read-consumers-[^/\s]+\/control-root\.ts\(\d+,\d+\): error TS2322:.*(?:bigint.*string|string.*bigint)/,
+          /\.read-consumers-[^/\s]+\/custody-exchange\.ts\(\d+,\d+\): error TS2305:.*CustodyRead/,
+          /test\/types\/custody-read-consumer\.ts\(\d+,\d+\): error TS2322:.*(?:bigint.*string|string.*bigint)/,
+          /\.read-consumers-[^/\s]+\/bound-session-root\.ts\(\d+,\d+\): error TS2322:/,
+          /\.read-consumers-[^/\s]+\/bound-session-exchange\.ts\(\d+,\d+\): error TS2322:/,
+          /\.read-consumers-[^/\s]+\/patronage-package\.ts\(\d+,\d+\): error TS2307: Cannot find module '@diesis\/sdk\/patronage'/,
+        ]) {
+          assert.match(diagnostics, expected)
+        }
+        return true
+      })
     })
   })
-}
+})

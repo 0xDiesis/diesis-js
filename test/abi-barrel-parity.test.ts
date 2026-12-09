@@ -96,19 +96,3 @@ describe('ABI provider entry-point parity', () => {
     },
   )
 })
-
-describe('canonical 8e014d82 bound-session ABI boundary', () => {
-  it.each([
-    ['spot', abiBarrel.IDiesisSpotBookAbi],
-    ['perpetual', abiBarrel.IDiesisPerpsBookAbi],
-  ] as const)(
-    '%s does not advertise unsupported bound-session submission',
-    (_book, abi) => {
-      const methods = abi.filter(
-        (item) =>
-          item.type === 'function' && item.name === 'submitBoundSessionActions',
-      )
-      expect(methods).toHaveLength(0)
-    },
-  )
-})

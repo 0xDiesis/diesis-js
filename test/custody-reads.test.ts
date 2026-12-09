@@ -304,9 +304,13 @@ describe('native anchored custody read', () => {
       data.value.assets[0].token = zeroAddress as never
     })
     await rejects((data) => {
+      const lower = `0x${'ab'.repeat(20)}` as never
+      data.value.assets[0].token = lower
+      data.value.margins[0].token = lower
+      data.value.margins[1].token = lower
       data.value.assets.push({
         ...data.value.assets[0],
-        token: token.toUpperCase().replace('0X', '0x') as never,
+        token: `0x${'AB'.repeat(20)}` as never,
       })
     })
     await rejects((data) => {
@@ -521,18 +525,6 @@ describe('native anchored custody read', () => {
     ).data.value
     expect(value.assets).toHaveLength(256)
     expect(value.margins).toHaveLength(256)
-  })
-  it('rejects duplicate token identity when letter case differs', async () => {
-    await rejects((data) => {
-      const lower = `0x${'ab'.repeat(20)}`
-      data.value.assets[0].token = lower as never
-      data.value.margins[0].token = lower as never
-      data.value.margins[1].token = lower as never
-      data.value.assets.push({
-        ...data.value.assets[0],
-        token: `0x${'AB'.repeat(20)}` as never,
-      })
-    })
   })
   it('rejects malformed coverage booleans and bounded collections', async () => {
     for (const field of [

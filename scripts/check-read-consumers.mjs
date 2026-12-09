@@ -15,6 +15,10 @@ const readFixtures = [
   { name: 'custody', file: 'test/types/custody-read-consumer.ts' },
   { name: 'bound-session', file: 'test/types/bound-session-consumer.ts' },
 ]
+const patronageFixture = {
+  name: 'patronage',
+  file: 'test/types/patronage-reads-consumer.ts',
+}
 const entries = [
   { name: 'root', specifier: '@diesis/sdk' },
   { name: 'exchange', specifier: '@diesis/sdk/exchange' },
@@ -40,6 +44,25 @@ function builtConsumer(source, specifier, file) {
   return consumer
 }
 
+function builtPatronageConsumer(source, file) {
+  let rootReplacements = 0
+  let subpathReplacements = 0
+  const consumer = source
+    .replace(/(['"])\.\.\/\.\.\/src\/index\.js\1/g, (_, quote) => {
+      rootReplacements += 1
+      return `${quote}@diesis/sdk${quote}`
+    })
+    .replace(/(['"])\.\.\/\.\.\/src\/patronage\/index\.js\1/g, (_, quote) => {
+      subpathReplacements += 1
+      return `${quote}@diesis/sdk/patronage${quote}`
+    })
+  if (rootReplacements === 0 || subpathReplacements === 0)
+    throw new Error(`${file} must import both root and patronage SDK sources`)
+  if (/(['"])(?:\.{1,2}\/)+src\/[^'"]+\1/.test(consumer))
+    throw new Error(`${file} retains an SDK source import after rewriting`)
+  return consumer
+}
+
 export async function checkReadConsumers(packageRoot = sdkRoot) {
   const root = path.resolve(packageRoot)
   const compiler = require.resolve('typescript/bin/tsc')
@@ -52,12 +75,21 @@ export async function checkReadConsumers(packageRoot = sdkRoot) {
         source: builtConsumer(source, entry.specifier, fixture.file),
       })
   }
+  const patronageSource = await readFile(
+    path.join(root, patronageFixture.file),
+    'utf8',
+  )
+  variants.push({
+    name: `${patronageFixture.name}-package.ts`,
+    source: builtPatronageConsumer(patronageSource, patronageFixture.file),
+  })
 
   const temporary = await mkdtemp(path.join(root, '.read-consumers-'))
   try {
     const inputs = [
       path.join(root, 'test/types/exchange-consumer.ts'),
       ...readFixtures.map((fixture) => path.join(root, fixture.file)),
+      path.join(root, patronageFixture.file),
     ]
     for (const variant of variants) {
       const target = path.join(temporary, variant.name)
@@ -103,7 +135,7 @@ if (
     if (stdout) process.stdout.write(stdout)
     if (stderr) process.stderr.write(stderr)
     console.log(
-      'Read consumers passed for source and built root/exchange entries.',
+      'Read consumers passed for source and built root/exchange/patronage entries.',
     )
   } catch (error) {
     console.error(error.message)

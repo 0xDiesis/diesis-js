@@ -11,13 +11,15 @@ import { runSnarkjsProofRequest } from '../../src/privacy/worker-runtime.js'
 import { buildTransferWitnessV1 } from '../../src/privacy/witness.js'
 import { resolveContractsCircuitsRoot } from '../helpers/contracts-circuits.js'
 
-const circuitsRoot = await resolveContractsCircuitsRoot(import.meta.url)
-const poseidon = await buildPoseidon()
-const hash = (inputs: readonly bigint[]): bigint =>
-  poseidon.F.toObject(poseidon(inputs))
+const runRealProofs = process.env.DIESIS_RUN_REAL_PROOFS === '1'
 
-describe('real local privacy proofs', () => {
+describe.runIf(runRealProofs)('real local privacy proofs', () => {
   it('generates and locally verifies the canonical Transfer V1 proof', async () => {
+    const circuitsRoot = await resolveContractsCircuitsRoot(import.meta.url)
+    const poseidon = await buildPoseidon()
+    const hash = (inputs: readonly bigint[]): bigint =>
+      poseidon.F.toObject(poseidon(inputs))
+
     const manifestBytes = new Uint8Array(
       await readFile(new URL('manifests/test/transfer-v1.json', circuitsRoot)),
     )

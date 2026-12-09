@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-import { mkdtemp, mkdir, readdir, writeFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const exec = promisify(execFile)
 const sdkRoot = fileURLToPath(new URL('../', import.meta.url))
+
 async function testInventory(directory, prefix = 'test') {
   const paths = []
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -23,73 +20,68 @@ async function testInventory(directory, prefix = 'test') {
   return paths.sort()
 }
 
-test('SDK Vitest discovery retains its suites and excludes nested downstream checkouts', async () => {
-  const inventory = await testInventory(path.join(sdkRoot, 'test'))
-  const expected = inventory.filter((name) => !name.startsWith('test/browser/'))
-  assert(expected.includes('test/privacy/real-proof.test.ts'))
-  assert(expected.includes('test/privacy/contracts-circuits-root.test.ts'))
-  const fixture = await mkdtemp(path.join(tmpdir(), 'diesis-sdk-discovery-'))
-  console.log(`Discovery fixture: ${fixture}`)
-  try {
-    const decoys = [
-      'contracts-checkout/circuits/test/downstream.test.ts',
-      'other-project/test/downstream.spec.ts',
-      'root.test.ts',
-      'node_modules/foreign/test/dependency.test.ts',
-    ]
-    for (const relative of [...inventory, ...decoys]) {
-      const target = path.join(fixture, relative)
-      await mkdir(path.dirname(target), { recursive: true })
-      // Listing must not import any suite, including legitimate proof fixtures.
-      await writeFile(
-        target,
-        "throw new Error('Discovery must not execute test bodies')\n",
-      )
-    }
-    let result
-    try {
-      result = await exec(
-        process.execPath,
-        [
-          path.join(sdkRoot, 'node_modules/vitest/vitest.mjs'),
-          'list',
-          '--filesOnly',
-          '--json',
-          '--root',
-          fixture,
-          '--config',
-          path.join(sdkRoot, 'vite.config.ts'),
-          '--exclude',
-          'test/browser/**',
-        ],
-        { cwd: sdkRoot, timeout: 15000, maxBuffer: 1024 * 1024 },
-      )
-    } catch (error) {
-      throw new Error(
-        `Vitest listing failed: ${error.message}\n${String(error.stdout ?? '').slice(0, 4096)}\n${String(error.stderr ?? '').slice(0, 4096)}`,
-        { cause: error },
-      )
-    }
-    let listed
-    try {
-      listed = JSON.parse(result.stdout)
-    } catch (error) {
-      throw new Error(
-        `Invalid Vitest list JSON: ${result.stdout.slice(0, 4096)}\n${result.stderr.slice(0, 4096)}`,
-        { cause: error },
-      )
-    }
-    assert(Array.isArray(listed), 'Vitest file listing must be an array')
-    const actual = listed
-      .map((entry) => {
-        const file = typeof entry === 'string' ? entry : entry.file
-        assert.equal(typeof file, 'string', 'Listed test requires a file path')
-        return path.relative(fixture, file).split(path.sep).join('/')
-      })
-      .sort()
-    assert.deepEqual(actual, expected)
-  } finally {
-    await rm(fixture, { recursive: true, force: true })
-    console.log(`Removed discovery fixture: ${fixture}`)
-  }
+function parseIncludeGlobs(viteConfigSource) {
+  const block = viteConfigSource.match(
+    /test:\s*\{[\s\S]*?include:\s*\[\s*((?:['"][^'"]+['"]\s*,?\s*)+)\]/u,
+  )
+  assert.ok(block, 'vite.config.ts must define test.include')
+  const patterns = [...block[1].matchAll(/['"]([^'"]+)['"]/gu)].map(
+    (match) => match[1],
+  )
+  assert.ok(patterns.length > 0, 'test.include must list at least one glob')
+  return patterns
+}
+
+function parseExcludeGlobs(script) {
+  return [...script.matchAll(/--exclude\s+(?:'([^']+)'|"([^"]+)"|(\S+))/gu)].map(
+    (match) => match[1] ?? match[2] ?? match[3],
+  )
+}
+
+test('SDK Vitest discovery config retains its suites, isolates opt-in proofs, and excludes downstream checkouts', async () => {
+  const [viteConfigSource, manifestSource, inventory] = await Promise.all([
+    readFile(path.join(sdkRoot, 'vite.config.ts'), 'utf8'),
+    readFile(path.join(sdkRoot, 'package.json'), 'utf8'),
+    testInventory(path.join(sdkRoot, 'test')),
+  ])
+  const manifest = JSON.parse(manifestSource)
+  const includeGlobs = parseIncludeGlobs(viteConfigSource)
+  const testScript = manifest.scripts?.test ?? ''
+  const proverScript = manifest.scripts?.['test:prover'] ?? ''
+  const excludeGlobs = parseExcludeGlobs(testScript)
+
+  assert.ok(
+    inventory.includes('test/privacy/real-proof.test.ts'),
+    'real-proof.test.ts must remain in test inventory',
+  )
+  assert.ok(
+    includeGlobs.some((glob) =>
+      path.posix.matchesGlob('test/privacy/real-proof.test.ts', glob),
+    ),
+    'vite.config.ts test.include must match test/privacy/real-proof.test.ts',
+  )
+  assert.match(proverScript, /DIESIS_RUN_REAL_PROOFS=1/)
+  assert.match(proverScript, /test\/privacy\/real-proof\.test\.ts/)
+
+  const expected = inventory.filter(
+    (name) =>
+      !name.startsWith('test/browser/') &&
+      name !== 'test/privacy/real-proof.test.ts',
+  )
+  const decoys = [
+    'contracts-checkout/circuits/test/downstream.test.ts',
+    'other-project/test/downstream.spec.ts',
+    'root.test.ts',
+    'node_modules/foreign/test/dependency.test.ts',
+  ]
+
+  const actual = [...inventory, ...decoys]
+    .filter(
+      (candidate) =>
+        includeGlobs.some((glob) => path.posix.matchesGlob(candidate, glob)) &&
+        !excludeGlobs.some((glob) => path.posix.matchesGlob(candidate, glob)),
+    )
+    .sort()
+
+  assert.deepEqual(actual, expected)
 })

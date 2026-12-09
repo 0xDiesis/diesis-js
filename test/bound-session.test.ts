@@ -65,6 +65,18 @@ describe('bound-session source consumers', () => {
           parameters.limits,
         ),
       ).toThrow(/positive uint64/)
+    expect(() =>
+      encodeBoundSessionBatch(
+        { ...parameters, principal: `0x${'00'.repeat(20)}` },
+        parameters.limits,
+      ),
+    ).toThrow(/nonzero/)
+    expect(() =>
+      prepareBoundSessionActionsTransaction({
+        ...parameters,
+        sessionKey: parameters.principal,
+      }),
+    ).toThrow(/distinct/)
   })
 
   it('keeps pricing version one behind native qualification', () => {
