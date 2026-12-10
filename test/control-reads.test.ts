@@ -170,9 +170,8 @@ describe('native control reads', () => {
       { method: 'exchange_getOrderExpiry', params: [orderQuery] },
     ])
   })
-  it.each([0, 2, 3])(
-    'keeps null expiry for native TIF %i',
-    async (timeInForce) => {
+  it('keeps null expiry for native non-GTD TIFs (0, 2, 3)', async () => {
+    for (const timeInForce of [0, 2, 3]) {
       const data = expiry()
       data.value.timeInForce = timeInForce
       data.value.expirySeconds = null as never
@@ -180,8 +179,8 @@ describe('native control reads', () => {
         (await setup(envelope(data)).exchange.getOrderExpiry(orderQuery)).data
           .value,
       ).toEqual({ identity: orderQuery, timeInForce, expirySeconds: null })
-    },
-  )
+    }
+  })
   it('preserves explicit absent order with its indexed generation', async () => {
     const data = { readVersion: 1, indexGeneration: '0', value: null }
     expect(
@@ -201,121 +200,78 @@ describe('native control reads', () => {
       ).data.value?.identity.book.toLowerCase(),
     ).toBe(perpsBook)
   })
-  it.each([
-    [
-      'wrong identity owner',
-      (d: any) => {
+  it('rejects malformed order data across identity, TIF, expiry, and version invariants', async () => {
+    const mutations: Array<(d: any) => void> = [
+      (d) => {
         d.value.identity.owner = key
       },
-    ],
-    [
-      'wrong identity market',
-      (d: any) => {
+      (d) => {
         d.value.identity.marketId = secondMarketId
       },
-    ],
-    [
-      'wrong identity book',
-      (d: any) => {
+      (d) => {
         d.value.identity.book = perpsBook
       },
-    ],
-    [
-      'wrong identity order',
-      (d: any) => {
+      (d) => {
         d.value.identity.orderId = marketId
       },
-    ],
-    [
-      'unknown TIF',
-      (d: any) => {
+      (d) => {
         d.value.timeInForce = 4
       },
-    ],
-    [
-      'string TIF',
-      (d: any) => {
+      (d) => {
         d.value.timeInForce = '1'
       },
-    ],
-    [
-      'GTD null expiry',
-      (d: any) => {
+      (d) => {
         d.value.expirySeconds = null
       },
-    ],
-    [
-      'GTD zero expiry',
-      (d: any) => {
+      (d) => {
         d.value.expirySeconds = '0'
       },
-    ],
-    [
-      'GTC non-null expiry',
-      (d: any) => {
+      (d) => {
         d.value.timeInForce = 0
       },
-    ],
-    [
-      'numeric expiry',
-      (d: any) => {
+      (d) => {
         d.value.expirySeconds = 10
       },
-    ],
-    [
-      'hex expiry',
-      (d: any) => {
+      (d) => {
         d.value.expirySeconds = '0xff'
       },
-    ],
-    [
-      'u64 overflow',
-      (d: any) => {
+      (d) => {
         d.value.expirySeconds = '18446744073709551616'
       },
-    ],
-    [
-      'wrong read version',
-      (d: any) => {
+      (d) => {
         d.readVersion = 2
       },
-    ],
-    [
-      'numeric index generation',
-      (d: any) => {
+      (d) => {
         d.indexGeneration = 1
       },
-    ],
-    [
-      'noncanonical decimal',
-      (d: any) => {
+      (d) => {
         d.indexGeneration = '01'
       },
-    ],
-    [
-      'missing value',
-      (d: any) => {
+      (d) => {
         delete d.value
       },
-    ],
-  ])('rejects malformed order data: %s', async (_, mutate) => {
-    const data = expiry()
-    mutate(data)
-    await expect(
-      setup(envelope(data)).exchange.getOrderExpiry(orderQuery),
-    ).rejects.toThrow()
+    ]
+    for (const mutate of mutations) {
+      const data = expiry()
+      mutate(data)
+      await expect(
+        setup(envelope(data)).exchange.getOrderExpiry(orderQuery),
+      ).rejects.toThrow()
+    }
   })
-  it.each([
-    { ...orderQuery, owner: zeroAddress },
-    { ...orderQuery, marketId: zeroHash },
-    { ...orderQuery, orderId: zeroHash },
-    { ...orderQuery, orderId: marketId },
-    { ...orderQuery, book: owner },
-    { ...orderQuery, orderId: '0x01' },
-  ])('rejects invalid order query before request %#', async (query) => {
-    const { exchange, requests } = setup(envelope(expiry()))
-    await expect(exchange.getOrderExpiry(query as never)).rejects.toThrow()
-    expect(requests).toEqual([])
+  it('rejects invalid order queries before issuing a request', async () => {
+    for (const query of [
+      { ...orderQuery, owner: zeroAddress },
+      { ...orderQuery, marketId: zeroHash },
+      { ...orderQuery, orderId: zeroHash },
+      { ...orderQuery, orderId: marketId },
+      { ...orderQuery, book: owner },
+      { ...orderQuery, orderId: '0x01' },
+    ]) {
+      const { exchange, requests } = setup(envelope(expiry()))
+      await expect(exchange.getOrderExpiry(query as never)).rejects.toThrow()
+      expect(requests).toEqual([])
+    }
   })
   it('decodes independent session and index generations, inclusive time, U256 ceiling and MSB-first ordinals', async () => {
     const { exchange, requests } = setup(envelope(session()))
@@ -410,178 +366,93 @@ describe('native control reads', () => {
     expect(rows[0].allowed).toBe(false)
     expect(rows[255].allowed).toBe(true)
   })
-  it.each([
-    [
-      'identity principal',
-      (d: any) => {
+  it('rejects malformed session data across identity, scope, ceiling, status, and market-ordinal invariants', async () => {
+    const mutations: Array<(d: any) => void> = [
+      (d) => {
         d.value.principal = key
       },
-    ],
-    [
-      'identity key',
-      (d: any) => {
+      (d) => {
         d.value.sessionKey = owner
       },
-    ],
-    [
-      'wrong version',
-      (d: any) => {
+      (d) => {
         d.readVersion = 1
       },
-    ],
-    [
-      'numeric auth generation',
-      (d: any) => {
+      (d) => {
         d.value.authorizationGeneration = 9
       },
-    ],
-    [
-      'u64 auth overflow',
-      (d: any) => {
+      (d) => {
         d.value.authorizationGeneration = '18446744073709551616'
       },
-    ],
-    [
-      'zero bound generation',
-      (d: any) => {
+      (d) => {
         d.value.authorizationGeneration = '0'
       },
-    ],
-    [
-      'unsafe timestamp number',
-      (d: any) => {
+      (d) => {
         d.value.blockTimestampSeconds = Number(maxU64)
       },
-    ],
-    [
-      'unknown scope bit',
-      (d: any) => {
+      (d) => {
         d.value.actionScope = '2048'
       },
-    ],
-    [
-      'scope bit zero',
-      (d: any) => {
+      (d) => {
         d.value.actionScope = '1'
       },
-    ],
-    [
-      'zero scope',
-      (d: any) => {
+      (d) => {
         d.value.actionScope = '0'
       },
-    ],
-    [
-      'null bound scope',
-      (d: any) => {
+      (d) => {
         d.value.actionScope = null
       },
-    ],
-    [
-      'zero valid until',
-      (d: any) => {
+      (d) => {
         d.value.validUntilSeconds = '0'
       },
-    ],
-    [
-      'authorized past expiry',
-      (d: any) => {
+      (d) => {
         d.value.blockTimestampSeconds = '101'
       },
-    ],
-    [
-      'expired at inclusive equality',
-      (d: any) => {
+      (d) => {
         d.value.status = 'expired'
       },
-    ],
-    [
-      'unknown status',
-      (d: any) => {
+      (d) => {
         d.value.status = 'valid'
       },
-    ],
-    [
-      'null bound ceiling',
-      (d: any) => {
+      (d) => {
         d.value.maxNotionalOrSpend = null
       },
-    ],
-    [
-      'U256 ceiling overflow',
-      (d: any) => {
+      (d) => {
         d.value.maxNotionalOrSpend = (BigInt(maxU256) + 1n).toString()
       },
-    ],
-    [
-      'future ordinal mask bit',
-      (d: any) => {
+      (d) => {
         d.value.allowedMarketsMask = `0x20${'00'.repeat(31)}`
       },
-    ],
-    [
-      'inverted ordinal bit',
-      (d: any) => {
+      (d) => {
         d.value.marketOrdinals[0].allowed = false
       },
-    ],
-    [
-      'string allowed',
-      (d: any) => {
+      (d) => {
         d.value.marketOrdinals[1].allowed = 'false'
       },
-    ],
-    [
-      'missing ordinal',
-      (d: any) => {
+      (d) => {
         d.value.marketOrdinals.pop()
       },
-    ],
-    [
-      'wrong ordinal order',
-      (d: any) => {
+      (d) => {
         d.value.marketOrdinals[0].ordinal = 1
       },
-    ],
-    [
-      'duplicate market',
-      (d: any) => {
+      (d) => {
         d.value.marketOrdinals[1].marketId = marketId
       },
-    ],
-    [
-      'zero registry market',
-      (d: any) => {
+      (d) => {
         d.value.marketOrdinals[1].marketId = zeroHash
       },
-    ],
-    [
-      'too many markets',
-      (d: any) => {
+      (d) => {
         d.value.marketCount = 257
       },
-    ],
-    [
-      'string market count',
-      (d: any) => {
+      (d) => {
         d.value.marketCount = '2'
       },
-    ],
-    [
-      'inconsistent sentinel',
-      (d: any) => {
+      (d) => {
         d.value.allAssignedAndFutureMarkets = true
       },
-    ],
-    [
-      'revoked retains words',
-      (d: any) => {
+      (d) => {
         d.value.status = 'revoked'
       },
-    ],
-    [
-      'unbound positive generation',
-      (d: any) => {
+      (d) => {
         Object.assign(d.value, {
           status: 'unbound',
           actionScope: null,
@@ -591,10 +462,7 @@ describe('native control reads', () => {
         })
         d.value.marketOrdinals[0].allowed = false
       },
-    ],
-    [
-      'revoked zero generation',
-      (d: any) => {
+      (d) => {
         Object.assign(d.value, {
           status: 'revoked',
           authorizationGeneration: '0',
@@ -605,41 +473,38 @@ describe('native control reads', () => {
         })
         d.value.marketOrdinals[0].allowed = false
       },
-    ],
-  ])('rejects malformed session data: %s', async (_, mutate) => {
-    const data = session()
-    mutate(data)
-    await expect(
-      setup(envelope(data)).exchange.getSessionAuthorization(sessionQuery),
-    ).rejects.toThrow()
+    ]
+    for (const mutate of mutations) {
+      const data = session()
+      mutate(data)
+      await expect(
+        setup(envelope(data)).exchange.getSessionAuthorization(sessionQuery),
+      ).rejects.toThrow()
+    }
   })
-  it.each([
-    { principal: zeroAddress, sessionKey: key },
-    { principal: owner, sessionKey: zeroAddress },
-    { principal: owner, sessionKey: owner },
-  ])('rejects invalid session query before request %#', async (query) => {
-    const { exchange, requests } = setup(envelope(session()))
-    await expect(exchange.getSessionAuthorization(query)).rejects.toThrow()
-    expect(requests).toEqual([])
-  })
-  it.each([Number(maxU64), -1, '18446744073709551616'])(
-    'rejects unsafe or out-of-domain indexed block %#',
-    async (block) => {
+  it('rejects invalid session queries and malformed outer envelope anchors', async () => {
+    for (const query of [
+      { principal: zeroAddress, sessionKey: key },
+      { principal: owner, sessionKey: zeroAddress },
+      { principal: owner, sessionKey: owner },
+    ]) {
+      const { exchange, requests } = setup(envelope(session()))
+      await expect(exchange.getSessionAuthorization(query)).rejects.toThrow()
+      expect(requests).toEqual([])
+    }
+    for (const block of [Number(maxU64), -1, '18446744073709551616']) {
       await expect(
         setup(envelope(expiry(), block)).exchange.getOrderExpiry(orderQuery),
       ).rejects.toThrow()
-    },
-  )
-  it.each(['blockHash', 'indexDigest'])(
-    'rejects malformed %s anchor',
-    async (field) => {
+    }
+    for (const field of ['blockHash', 'indexDigest'] as const) {
       const wire = envelope(session())
       ;(wire as any)[field] = '0x12'
       await expect(
         setup(wire).exchange.getSessionAuthorization(sessionQuery),
       ).rejects.toThrow()
-    },
-  )
+    }
+  })
   it('propagates native RPC failure with no fallback or second request', async () => {
     const { exchange, requests } = setup(
       null,

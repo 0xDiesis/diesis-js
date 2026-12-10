@@ -189,66 +189,60 @@ describe('native anchored custody read', () => {
       ).data.value.assets,
     ).toEqual([])
   })
-  it.each([zeroAddress, '0x1', user.slice(2), 1, null])(
-    'rejects invalid query %s before RPC',
-    async (address) => {
+  it('rejects invalid query addresses and extra query controls before RPC', async () => {
+    for (const address of [zeroAddress, '0x1', user.slice(2), 1, null]) {
       const { exchange, requests } = setup(null)
       await expect(
         exchange.getAccountCustody({ address } as never),
       ).rejects.toThrow()
       expect(requests).toEqual([])
-    },
-  )
-  it('rejects extra query controls before RPC', async () => {
+    }
     const { exchange, requests } = setup(null)
     await expect(
       exchange.getAccountCustody({ address: user, complete: true } as never),
     ).rejects.toThrow()
     expect(requests).toEqual([])
   })
-  it.each([0, 2, '1', null])('rejects read version %s', async (value) => {
-    await rejects((data) => {
-      data.readVersion = value as never
-    })
-  })
-  it.each([0, '-1', '01', '18446744073709551616', '0x1', null])(
-    'rejects generation %s',
-    async (value) => {
+  it('rejects invalid read versions, generations, mismatched users, and malformed asset amounts', async () => {
+    for (const value of [0, 2, '1', null]) {
+      await rejects((data) => {
+        data.readVersion = value as never
+      })
+    }
+    for (const value of [0, '-1', '01', '18446744073709551616', '0x1', null]) {
       await rejects((data) => {
         data.indexGeneration = value as never
       })
-    },
-  )
-  it('rejects a response for another account', async () => {
+    }
     await rejects((data) => {
       data.value.user = token as never
     })
-  })
-  it.each([
-    'totalBalance',
-    'lockedBalance',
-    'spendableBalance',
-    'reservedUserMargin',
-    'evaluatedPositionClaims',
-    'accountValueRaw',
-  ] as const)('requires a lossless hex U256 for asset %s', async (field) => {
-    await rejects((data) => {
-      data.value.assets[0][field] = 100 as never
-    })
-  })
-  it.each([
-    '0x',
-    '0x00',
-    '0x01',
-    '-0x1',
-    '0xg',
-    `0x1${'0'.repeat(64)}`,
-    '100',
-    null,
-  ])('rejects malformed amount %s', async (value) => {
-    await rejects((data) => {
-      data.value.assets[0].totalBalance = value as never
-    })
+    for (const field of [
+      'totalBalance',
+      'lockedBalance',
+      'spendableBalance',
+      'reservedUserMargin',
+      'evaluatedPositionClaims',
+      'accountValueRaw',
+    ] as const) {
+      await rejects((data) => {
+        data.value.assets[0][field] = 100 as never
+      })
+    }
+    for (const value of [
+      '0x',
+      '0x00',
+      '0x01',
+      '-0x1',
+      '0xg',
+      `0x1${'0'.repeat(64)}`,
+      '100',
+      null,
+    ]) {
+      await rejects((data) => {
+        data.value.assets[0].totalBalance = value as never
+      })
+    }
   })
   it('rejects a lock exceeding total and incorrect spendable or account value', async () => {
     await rejects((data) => {
@@ -334,9 +328,8 @@ describe('native anchored custody read', () => {
       )
     })
   })
-  it.each([true, false])(
-    'derives completeness with inventory truncation %s',
-    async (inventoryTruncated) => {
+  it('derives completeness from inventory truncation flag', async () => {
+    for (const inventoryTruncated of [true, false]) {
       const data = custody()
       data.value.coverage.inventoryTruncated = inventoryTruncated
       data.value.coverage.complete = !inventoryTruncated
@@ -344,8 +337,8 @@ describe('native anchored custody read', () => {
         address: user,
       })
       expect(read.data.value.coverage.complete).toBe(!inventoryTruncated)
-    },
-  )
+    }
+  })
   it('accepts unknown and known nonempty genesis as incomplete, preserving evidence hash', async () => {
     for (const genesisPrestateHash of [null, genesisHash]) {
       const data = custody()
@@ -405,24 +398,26 @@ describe('native anchored custody read', () => {
       wire.value.coverage.gaps = [{ fromBlock: 40, toBlock: 43 }]
     })
   })
-  it.each([
-    [{ fromBlock: 4, toBlock: 3 }],
-    [{ fromBlock: 0, toBlock: 0 }],
-    [
-      { fromBlock: 2, toBlock: 5 },
-      { fromBlock: 4, toBlock: 7 },
-    ],
-    [
-      { fromBlock: 4, toBlock: 7 },
-      { fromBlock: 1, toBlock: 2 },
-    ],
-    [{ fromBlock: Number.MAX_SAFE_INTEGER + 1, toBlock: maxU64 }],
-    [{ fromBlock: '18446744073709551616', toBlock: maxU64 }],
-  ])('rejects malformed, noncanonical or unsafe gaps %j', async (gaps) => {
-    await rejects((data) => {
-      data.value.coverage.complete = false
-      data.value.coverage.gaps = gaps
-    }, maxU64)
+  it('rejects malformed, noncanonical, or unsafe gap ranges', async () => {
+    for (const gaps of [
+      [{ fromBlock: 4, toBlock: 3 }],
+      [{ fromBlock: 0, toBlock: 0 }],
+      [
+        { fromBlock: 2, toBlock: 5 },
+        { fromBlock: 4, toBlock: 7 },
+      ],
+      [
+        { fromBlock: 4, toBlock: 7 },
+        { fromBlock: 1, toBlock: 2 },
+      ],
+      [{ fromBlock: Number.MAX_SAFE_INTEGER + 1, toBlock: maxU64 }],
+      [{ fromBlock: '18446744073709551616', toBlock: maxU64 }],
+    ]) {
+      await rejects((data) => {
+        data.value.coverage.complete = false
+        data.value.coverage.gaps = gaps
+      }, maxU64)
+    }
   })
   it('retains full-width lossless gap strings at a full-width outer anchor', async () => {
     const data = custody()
@@ -466,14 +461,17 @@ describe('native anchored custody read', () => {
     )
     expect(requests).toHaveLength(1)
   })
-  it.each([{}, null, { blockNumber: 42, blockHash, data: custody() }])(
-    'preserves indexed-envelope rejection %j',
-    async (wire) => {
+  it('preserves indexed-envelope rejection for malformed outer responses', async () => {
+    for (const wire of [
+      {},
+      null,
+      { blockNumber: 42, blockHash, data: custody() },
+    ]) {
       await expect(
         setup(wire).exchange.getAccountCustody({ address: user }),
       ).rejects.toThrow()
-    },
-  )
+    }
+  })
   it('keeps a full U256 current claim and its aggregate without truncation', async () => {
     const data = custody()
     data.value.assets[0] = {

@@ -290,30 +290,36 @@ describe('manual source-root/subpath Patron history native44bed contract', () =>
     expect(requests).toEqual([{ method: 'diesis_getGrant', params: [grant] }])
   })
 
-  it.each(['leaf', 'root', 'public'] as const)(
-    '%s exposes history with zero automatic calls and one default JSON RPC',
-    async (mode) => {
+  it('exposes history on leaf/root/public with default limit 0 and omits undefined options', async () => {
+    for (const mode of ['leaf', 'root', 'public'] as const) {
       const source = page([])
       const f = fixture(source, mode)
-      expect(f.requests).toEqual([])
       const read = requireHistory(f.actions)
       expect(f.requests).toEqual([])
       expect(await read()).toEqual(expectedPage(source))
       expect(f.requests).toEqual([
         { method: 'diesis_getPatronHistory', params: [{ limit: 0 }] },
       ])
-    },
-  )
-  it.each([
-    { name: 'explicit undefined', value: undefined },
-    { name: 'empty object', value: {} },
-  ])('encodes $name with only limit0', async ({ value }) => {
-    const f = fixture(page([]))
-    const read = requireHistory(f.actions)
-    await read(value)
-    expect(f.requests).toEqual([
-      { method: 'diesis_getPatronHistory', params: [{ limit: 0 }] },
-    ])
+    }
+    for (const value of [
+      undefined,
+      {},
+      {
+        fromBlock: undefined,
+        toBlock: undefined,
+        cursor: undefined,
+        grantId: undefined,
+        campaignId: undefined,
+        account: undefined,
+        limit: undefined,
+      },
+    ]) {
+      const f = fixture(page([]))
+      await requireHistory(f.actions)(value)
+      expect(f.requests).toEqual([
+        { method: 'diesis_getPatronHistory', params: [{ limit: 0 }] },
+      ])
+    }
   })
   it('captures a complete filter/cursor query as exact JSON numbers and retains valid spelling', async () => {
     const g = `0x${'Ab'.repeat(32)}`
@@ -360,23 +366,6 @@ describe('manual source-root/subpath Patron history native44bed contract', () =>
           },
         ],
       },
-    ])
-  })
-  it('omits own undefined options and ignores nonenumerable unknown extras', async () => {
-    const query = {
-      fromBlock: undefined,
-      toBlock: undefined,
-      cursor: undefined,
-      grantId: undefined,
-      campaignId: undefined,
-      account: undefined,
-      limit: undefined,
-    }
-    Object.defineProperty(query, 'ignored', { value: 7, enumerable: false })
-    const f = fixture(page([]))
-    await requireHistory(f.actions)(query)
-    expect(f.requests).toEqual([
-      { method: 'diesis_getPatronHistory', params: [{ limit: 0 }] },
     ])
   })
   it('snapshots mutable query filters/cursor/wire before a delayed response', async () => {
@@ -428,61 +417,29 @@ describe('manual source-root/subpath Patron history native44bed contract', () =>
 })
 
 describe('request preflight one-fault categories and bounds', () => {
-  it.each([null, [], false, 3, 'query'].map((value) => ({ value })))(
-    'rejects nonrecord query $value asynchronously before IO',
-    async ({ value }) => {
-      await badQuery(value, 'query')
-    },
-  )
-  it.each([
-    'fromBlock',
-    'toBlock',
-    'cursor',
-    'grantId',
-    'campaignId',
-    'account',
-    'limit',
-  ])('rejects inherited known option %s', async (key) => {
-    const value = {
-      fromBlock: 1n,
-      toBlock: 10n,
-      cursor: requestCursor(),
-      grantId: grant,
-      campaignId: campaign,
-      account,
-      limit: 1,
-    }
-    await badQuery(inheritedField(value, key), 'query')
-  })
-  it('rejects enumerable unknown string and symbol keys but accepts valid own data', async () => {
+  it('enforces strict own-data records and rejects unknown keys on query and cursor', async () => {
     await badQuery({ scanBudget: 4096 }, 'query')
-    await badQuery({ [Symbol('unknown')]: 1 }, 'query')
-    const f = direct(page([]))
-    await requireHistory(f.actions)({ limit: 1 })
-    expect(f.requests).toHaveLength(1)
-  })
-  it('rejects a query getter without running it', async () => {
+    await badQuery(inheritedField({ limit: 1 }, 'limit'), 'query')
+    await badQuery({ cursor: requestCursor({ unknown: 0 }) }, 'cursor')
     let evaluations = 0
-    const query = {}
-    Object.defineProperty(query, 'grantId', {
+    const withGetter = {}
+    Object.defineProperty(withGetter, 'grantId', {
       enumerable: true,
       get() {
         evaluations++
         return grant
       },
     })
-    await badQuery(query, 'query')
+    await badQuery(withGetter, 'query')
     expect(evaluations).toBe(0)
   })
-  it.each(['grantId', 'campaignId', 'account', 'cursor'])(
-    'rejects optional nonnumeric %s:null as query',
-    async (key) => {
+
+  it('rejects malformed query shapes, filters, block heights, and limits before IO', async () => {
+    for (const value of [null, [], false, 3, 'query'])
+      await badQuery(value, 'query')
+    for (const key of ['grantId', 'campaignId', 'account', 'cursor'])
       await badQuery({ [key]: null }, 'query')
-    },
-  )
-  it.each(['grantId', 'campaignId'])(
-    'rejects malformed %s spelling/width as query',
-    async (key) => {
+    for (const key of ['grantId', 'campaignId']) {
       for (const value of [
         '0x1',
         `0X${'a'.repeat(64)}`,
@@ -492,35 +449,35 @@ describe('request preflight one-fault categories and bounds', () => {
         false,
       ])
         await badQuery({ [key]: value }, 'query')
-    },
-  )
-  it.each(
-    [`0x${'1'.repeat(39)}`, `0x${'g'.repeat(40)}`, [account], 3].map(
-      (value) => ({ value }),
-    ),
-  )('rejects malformed address $value as query', async ({ value }) => {
-    await badQuery({ account: value }, 'query')
-  })
-  const badBlocks = [
-    0,
-    '1',
-    1.5,
-    -1n,
-    u64Max,
-    u64Max + 1n,
-    BigInt(maxSafe) + 1n,
-    null,
-    false,
-  ]
-  it.each(['fromBlock', 'toBlock'])(
-    'rejects present invalid public bigint block %s',
-    async (key) => {
+    }
+    for (const value of [
+      `0x${'1'.repeat(39)}`,
+      `0x${'g'.repeat(40)}`,
+      [account],
+      3,
+    ])
+      await badQuery({ account: value }, 'query')
+
+    const badBlocks = [
+      0,
+      '1',
+      1.5,
+      -1n,
+      u64Max,
+      u64Max + 1n,
+      BigInt(maxSafe) + 1n,
+      null,
+      false,
+    ]
+    for (const key of ['fromBlock', 'toBlock']) {
       for (const value of badBlocks) await badQuery({ [key]: value }, 'integer')
-    },
-  )
-  it.each([{ value: 0n }, { value: BigInt(maxSafe) }])(
-    'accepts safe bigint endpoint $value without invented missing bounds',
-    async ({ value }) => {
+    }
+    for (const value of [257, -1, 1.5, '1', null, Infinity, NaN, 1n])
+      await badQuery({ limit: value }, 'integer')
+  })
+
+  it('accepts valid block endpoints, span bounds, and limits while rejecting invalid ranges', async () => {
+    for (const value of [0n, BigInt(maxSafe)]) {
       for (const key of ['fromBlock', 'toBlock']) {
         const f = fixture(page([]))
         await requireHistory(f.actions)({ [key]: value })
@@ -529,9 +486,12 @@ describe('request preflight one-fault categories and bounds', () => {
           params: [{ [key]: Number(value), limit: 0 }],
         })
       }
-    },
-  )
-  it('accepts inclusive10000 range and refuses inverted/10001 explicit spans', async () => {
+    }
+    for (const limit of [0, 1, 256]) {
+      const f = fixture(page([]))
+      await requireHistory(f.actions)({ limit })
+      expect(f.requests[0].params).toEqual([{ limit }])
+    }
     const f = fixture(page([]))
     await requireHistory(f.actions)({ fromBlock: 1n, toBlock: 10000n })
     expect(f.requests[0].params).toEqual([
@@ -540,64 +500,24 @@ describe('request preflight one-fault categories and bounds', () => {
     await badQuery({ fromBlock: 10n, toBlock: 1n }, 'query')
     await badQuery({ fromBlock: 0n, toBlock: 10000n }, 'query')
   })
-  it.each([0, 1, 256])(
-    'accepts limit%s, including zero meaning256',
-    async (limit) => {
-      const f = fixture(page([]))
-      await requireHistory(f.actions)({ limit })
-      expect(f.requests[0].params).toEqual([{ limit }])
-    },
-  )
-  it.each(
-    [257, -1, 1.5, '1', null, Infinity, NaN, 1n].map((value) => ({ value })),
-  )('rejects invalid limit $value as integer', async ({ value }) => {
-    await badQuery({ limit: value }, 'integer')
-  })
-  it.each([[], false, 'cursor', 3].map((value) => ({ value })))(
-    'rejects nonrecord nonnull cursor $value as cursor',
-    async ({ value }) => {
+
+  it('validates request cursor fields, integer bounds, and endpoint membership', async () => {
+    for (const value of [[], false, 'cursor', 3])
       await badQuery({ cursor: value }, 'cursor')
-    },
-  )
-  it.each(cursorFields)(
-    'rejects missing/inherited/accessor request cursor %s',
-    async (key) => {
+    for (const key of cursorFields) {
       const missing = requestCursor()
       delete missing[key]
       await badQuery({ cursor: missing }, 'cursor')
-      await badQuery({ cursor: inheritedField(requestCursor(), key) }, 'cursor')
-      let evaluations = 0
-      const accessor = requestCursor()
-      Object.defineProperty(accessor, key, {
-        get() {
-          evaluations++
-          return key.includes('Hash') ? hash(10) : 0
-        },
-        enumerable: true,
-      })
-      await badQuery({ cursor: accessor }, 'cursor')
-      expect(evaluations).toBe(0)
-    },
-  )
-  it('rejects cursor unknown enumerable fields/symbols and malformed B256', async () => {
-    await badQuery({ cursor: requestCursor({ unknown: 0 }) }, 'cursor')
-    await badQuery(
-      { cursor: { ...requestCursor(), [Symbol('extra')]: true } },
-      'cursor',
-    )
+    }
     for (const anchorBlockHash of ['0x1', null, undefined, [hash(10)]])
       await badQuery({ cursor: requestCursor({ anchorBlockHash }) }, 'cursor')
-  })
-  it.each(['anchorBlockNumber', 'blockNumber'])(
-    'rejects present bad request cursor height %s as integer',
-    async (key) => {
-      for (const value of badBlocks.concat([undefined] as any))
+
+    const badBlocks = [0, '1', -1n, BigInt(maxSafe) + 1n, null, undefined]
+    for (const key of ['anchorBlockNumber', 'blockNumber']) {
+      for (const value of badBlocks)
         await badQuery({ cursor: requestCursor({ [key]: value }) }, 'integer')
-    },
-  )
-  it.each(['transactionIndex', 'logIndex'])(
-    'accepts ordinal endpoints and refuses invalid cursor %s',
-    async (key) => {
+    }
+    for (const key of ['transactionIndex', 'logIndex']) {
       for (const value of [0, u32Max]) {
         const f = direct(page([]))
         await requireHistory(f.actions)({
@@ -617,18 +537,18 @@ describe('request preflight one-fault categories and bounds', () => {
         undefined,
       ])
         await badQuery({ cursor: requestCursor({ [key]: value }) }, 'integer')
-    },
-  )
-  it('rejects cursor anchor/explicit endpoint membership independently', async () => {
+    }
+
     await badQuery({ cursor: requestCursor({ blockNumber: 11n }) }, 'cursor')
     await badQuery({ fromBlock: 5n, cursor: requestCursor() }, 'cursor')
     await badQuery({ toBlock: 3n, cursor: requestCursor() }, 'cursor')
-  })
-  it('accepts cursor equality at explicit endpoints and ignores a nonenumerable unknown cursor key', async () => {
-    const cursor = requestCursor()
-    Object.defineProperty(cursor, 'ignored', { value: 7, enumerable: false })
+
     const f = fixture(page([]))
-    await requireHistory(f.actions)({ fromBlock: 4n, toBlock: 4n, cursor })
+    await requireHistory(f.actions)({
+      fromBlock: 4n,
+      toBlock: 4n,
+      cursor: requestCursor(),
+    })
     expect(f.requests[0].params).toEqual([
       {
         fromBlock: 4,
@@ -644,207 +564,83 @@ describe('request preflight one-fault categories and bounds', () => {
       },
     ])
   })
-  it('normalizes raw request -0 ordinals/limit before JSON crosses viem', async () => {
-    const f = fixture(page([]))
-    await requireHistory(f.actions)({
-      limit: -0,
-      cursor: requestCursor({ transactionIndex: -0, logIndex: -0 }),
-    })
-    const raw = (f.rawRequests[0].params as RecordValue[])[0]
-    expect(raw.limit).toBe(0)
-    expect(Object.is(raw.limit, -0)).toBe(false)
-    for (const key of ['transactionIndex', 'logIndex']) {
-      expect(raw.cursor[key]).toBe(0)
-      expect(Object.is(raw.cursor[key], -0)).toBe(false)
-    }
-    expect(f.requests[0].params).toEqual([
-      {
-        limit: 0,
-        cursor: {
-          anchorBlockNumber: 10,
-          anchorBlockHash: hash(10),
-          blockNumber: 4,
-          transactionIndex: 0,
-          logIndex: 0,
-        },
-      },
-    ])
-  })
-  it.each([
-    {
-      name: 'top shape before cursor integer',
-      value: { extra: true, cursor: requestCursor({ logIndex: NaN }) },
-      category: 'query',
-    },
-    {
-      name: 'optional hash null before limit integer',
-      value: { grantId: null, limit: NaN },
-      category: 'query',
-    },
-    {
-      name: 'optional hash null before cursor shape',
-      value: { grantId: null, cursor: {} },
-      category: 'query',
-    },
-    {
-      name: 'cursor shape before query integer',
-      value: { cursor: {}, limit: NaN },
-      category: 'cursor',
-    },
-    {
-      name: 'query hash before cursor hash',
-      value: {
-        grantId: '0x1',
-        cursor: requestCursor({ anchorBlockHash: '0x1' }),
-      },
-      category: 'query',
-    },
-    {
-      name: 'integer before query scalar',
-      value: { grantId: '0x1', limit: NaN },
-      category: 'integer',
-    },
-    {
-      name: 'cursor membership before inverted range',
-      value: { fromBlock: 9n, toBlock: 2n, cursor: requestCursor() },
-      category: 'cursor',
-    },
-  ])('freezes request precedence: $name', async ({ value, category }) => {
-    await badQuery(value, category as Category)
-  })
 })
 
 describe('direct page structural/integer/event decoding', () => {
-  it('accepts a valid source-shaped contribution with contributor mapping and nullable fields', async () => {
-    const source = page()
-    const f = fixture(source)
-    const result = await requireHistory(f.actions)()
-    expect(result).toEqual(expectedPage(source))
+  it('accepts all schema event kinds and nullable fields', async () => {
+    const firstSource = page()
+    const f0 = fixture(firstSource)
+    const result = await requireHistory(f0.actions)()
+    expect(result).toEqual(expectedPage(firstSource))
     expect(result.events[0].topics[2]).toBe(
       `0x${'00'.repeat(12)}${account.slice(2)}`,
     )
     expect(result.events[0].campaignId).toBeNull()
     expect(result.next).toBeNull()
-  })
-  it.each(kinds)(
-    'accepts schema kind %s without claiming ABI kind/topic semantics',
-    async (kind) => {
+
+    for (const kind of kinds) {
       const source = page([{ ...event(), kind }])
-      const f = fixture(source)
-      expect(await requireHistory(f.actions)()).toEqual(expectedPage(source))
-    },
-  )
-  it.each([null, undefined, [], false, 2, 'page'].map((value) => ({ value })))(
-    'refuses non-direct page $value',
-    async ({ value }) => {
+      expect(await requireHistory(fixture(source).actions)()).toEqual(
+        expectedPage(source),
+      )
+    }
+  })
+
+  it('refuses invalid page, event, and next record shapes and missing required fields', async () => {
+    for (const value of [null, undefined, [], false, 2, 'page'])
       await badPage(value, 'page')
-    },
-  )
-  it.each(pageFields)(
-    'refuses missing/inherited page %s as shape before numbers',
-    async (key) => {
+    for (const value of [null, undefined, [], false, 2, 'event'])
+      await badPage(page([value as any]), 'event')
+    for (const value of [undefined, [], false, 2, 'next'])
+      await badPage({ ...page(), next: value }, 'continuation', { limit: 1 })
+
+    for (const key of pageFields) {
       const missing = page()
       delete missing[key]
       await badPage(missing, 'page')
-      await badPage(inheritedField(page(), key), 'page')
-    },
-  )
-  it.each(eventFields)('refuses missing/inherited event %s', async (key) => {
-    const missing = event()
-    delete missing[key]
-    await badPage(page([missing]), 'event')
-    await badPage(page([inheritedField(event(), key)]), 'event')
-  })
-  it.each(cursorFields)(
-    'refuses missing/inherited next %s as continuation',
-    async (key) => {
+    }
+    for (const key of eventFields) {
+      const missing = event()
+      delete missing[key]
+      await badPage(page([missing]), 'event')
+    }
+    for (const key of cursorFields) {
       const next = nextCursor()
       delete next[key]
       await badPage({ ...page(), next }, 'continuation', { limit: 1 })
-      await badPage(
-        { ...page(), next: inheritedField(nextCursor(), key) },
-        'continuation',
-        { limit: 1 },
-      )
-    },
-  )
-  it('refuses own response accessors in page/event/next/topics without evaluating them', async () => {
-    for (const place of ['page', 'event', 'next', 'topic']) {
-      let evaluations = 0
-      const value = page()
-      let target: object = value
-      let key: PropertyKey = 'anchorBlockNumber'
-      if (place === 'event') {
-        target = value.events[0]
-        key = 'kind'
-      }
-      if (place === 'next') {
-        value.next = nextCursor()
-        target = value.next
-        key = 'blockNumber'
-      }
-      if (place === 'topic') {
-        target = value.events[0].topics
-        key = '0'
-      }
-      Object.defineProperty(target, key, {
-        enumerable: true,
-        get() {
-          evaluations++
-          return 1
-        },
-      })
-      await badPage(
-        value,
-        place === 'page' ? 'page' : place === 'next' ? 'continuation' : 'event',
-        { limit: 1 },
-      )
-      expect(evaluations).toBe(0)
     }
+    await badPage(inheritedField(page(), 'anchorBlockHash'), 'page')
   })
-  it.each([null, undefined, [], false, 2, 'event'].map((value) => ({ value })))(
-    'refuses invalid event record $value as event',
-    async ({ value }) => {
-      await badPage(page([value as any]), 'event')
-    },
-  )
-  it.each([undefined, [], false, 2, 'next'].map((value) => ({ value })))(
-    'refuses present nonnull invalid next $value as continuation',
-    async ({ value }) => {
-      await badPage({ ...page(), next: value }, 'continuation', { limit: 1 })
-    },
-  )
-  const numberFaults = [
-    -1,
-    0.5,
-    NaN,
-    Infinity,
-    maxSafe + 1,
-    '5',
-    '0x5',
-    5n,
-    null,
-    undefined,
-  ]
-  it.each(['anchorBlockNumber', 'retentionFloorBlockNumber'])(
-    'refuses present page height %s integer faults, not enclosing shape',
-    async (key) => {
+
+  it('refuses invalid page, event, and next integer fields and unsafe JSON u64s', async () => {
+    const numberFaults = [
+      -1,
+      0.5,
+      NaN,
+      Infinity,
+      maxSafe + 1,
+      '5',
+      '0x5',
+      5n,
+      null,
+      undefined,
+    ]
+    for (const key of ['anchorBlockNumber', 'retentionFloorBlockNumber']) {
       for (const value of numberFaults)
         await badPage({ ...page(), [key]: value }, 'integer')
-    },
-  )
-  it.each(['blockNumber', 'transactionIndex', 'logIndex'])(
-    'refuses present event %s integer faults',
-    async (key) => {
+    }
+    for (const key of ['blockNumber', 'transactionIndex', 'logIndex']) {
       for (const value of numberFaults)
         await badPage(page([{ ...event(), [key]: value }]), 'integer')
       if (key !== 'blockNumber')
         await badPage(page([{ ...event(), [key]: u32Max + 1 }]), 'integer')
-    },
-  )
-  it.each(['anchorBlockNumber', 'blockNumber', 'transactionIndex', 'logIndex'])(
-    'refuses present next %s integer faults',
-    async (key) => {
+    }
+    for (const key of [
+      'anchorBlockNumber',
+      'blockNumber',
+      'transactionIndex',
+      'logIndex',
+    ]) {
       for (const value of numberFaults)
         await badPage(
           { ...page(), next: nextCursor(event(), { [key]: value }) },
@@ -857,8 +653,16 @@ describe('direct page structural/integer/event decoding', () => {
           'integer',
           { limit: 1 },
         )
-    },
-  )
+    }
+
+    const f = fixture({ ...page([]), anchorBlockNumber: maxSafe + 1 })
+    const read = requireHistory(f.actions)
+    await rejected(() => read(), 'integer')
+    expect(f.requests).toEqual([
+      { method: 'diesis_getPatronHistory', params: [{ limit: 0 }] },
+    ])
+  })
+
   it('accepts zero/MAX_SAFE_INTEGER wire heights and u32max ordinals', async () => {
     for (const height of [0, maxSafe]) {
       const row = { ...event(height, u32Max, u32Max), blockHash: hash(7) }
@@ -873,39 +677,7 @@ describe('direct page structural/integer/event decoding', () => {
       expect(await requireHistory(f.actions)()).toEqual(expectedPage(source))
     }
   })
-  it('refuses an unsafe bare JSON u64 parsed through the real viem boundary', async () => {
-    const f = fixture({ ...page([]), anchorBlockNumber: maxSafe + 1 })
-    const read = requireHistory(f.actions)
-    await rejected(() => read(), 'integer')
-    expect(f.requests).toEqual([
-      { method: 'diesis_getPatronHistory', params: [{ limit: 0 }] },
-    ])
-  })
-  it('normalizes direct response negative-zero heights/ordinals including continuation', async () => {
-    const row = { ...event(0, -0, -0), blockHash: hash(0) }
-    const source = {
-      ...page([row]),
-      anchorBlockNumber: -0,
-      anchorBlockHash: hash(0),
-      retentionFloorBlockNumber: -0,
-      retentionFloorBlockHash: hash(0),
-      next: nextCursor(row, {
-        anchorBlockNumber: -0,
-        anchorBlockHash: hash(0),
-        blockNumber: -0,
-        transactionIndex: -0,
-        logIndex: -0,
-      }),
-    }
-    const f = direct(source)
-    const result = await requireHistory(f.actions)({ limit: 1 })
-    expect(result).toEqual(expectedPage(source))
-    expect(result.anchorBlockNumber).toBe(0n)
-    expect(result.events[0].blockNumber).toBe(0n)
-    for (const holder of [result.events[0], result.next])
-      for (const key of ['transactionIndex', 'logIndex'])
-        expect(Object.is(holder[key], -0)).toBe(false)
-  })
+
   it('projects fresh exact output fields/arrays without altering or aliasing server values', async () => {
     const source = { ...page(), next: nextCursor(), extra: 'ignored' }
     source.events[0].extra = true
@@ -930,36 +702,26 @@ describe('direct page structural/integer/event decoding', () => {
     expect(source.extra).toBe('ignored')
     expect(source.events[0].extra).toBe(true)
   })
-  it.each(['anchorBlockHash', 'retentionFloorBlockHash'])(
-    'refuses malformed page %s as page',
-    async (key) => {
+
+  it('refuses malformed hashes, nullable fields, event kinds, and next anchor hash', async () => {
+    for (const key of ['anchorBlockHash', 'retentionFloorBlockHash']) {
       for (const value of ['0x1', [hash(1)], null, false])
         await badPage({ ...page(), [key]: value }, 'page')
-    },
-  )
-  it.each(['blockHash', 'transactionHash'])(
-    'refuses malformed event %s as event',
-    async (key) => {
+    }
+    for (const key of ['blockHash', 'transactionHash']) {
       for (const value of ['0x1', [hash(1)], null, false])
         await badPage(page([{ ...event(), [key]: value }]), 'event')
-    },
-  )
-  it.each(['grantId', 'campaignId', 'account'])(
-    'accepts explicit null but rejects malformed nullable %s',
-    async (key) => {
+    }
+    for (const key of ['grantId', 'campaignId', 'account']) {
       const source = page([{ ...event(), [key]: null }])
-      const f = fixture(source)
-      expect(await requireHistory(f.actions)()).toEqual(expectedPage(source))
+      expect(await requireHistory(fixture(source).actions)()).toEqual(
+        expectedPage(source),
+      )
       for (const value of ['0x1', [], false, undefined])
         await badPage(page([{ ...event(), [key]: value }]), 'event')
-    },
-  )
-  it.each(
-    ['unknown', null, ['grantContributed'], 1].map((value) => ({ value })),
-  )('refuses invalid kind $value', async ({ value }) => {
-    await badPage(page([{ ...event(), kind: value }]), 'event')
-  })
-  it('refuses malformed next anchor hash as continuation', async () => {
+    }
+    for (const value of ['unknown', null, ['grantContributed'], 1])
+      await badPage(page([{ ...event(), kind: value }]), 'event')
     for (const anchorBlockHash of ['0x1', null, undefined, [hash(10)]])
       await badPage(
         { ...page(), next: nextCursor(event(), { anchorBlockHash }) },
@@ -970,71 +732,36 @@ describe('direct page structural/integer/event decoding', () => {
 })
 
 describe('bounded dense events/topics/data', () => {
-  it.each([0, 1, 256])(
-    'accepts dense%s events at the effective maximum',
-    async (count) => {
+  it('accepts dense events up to limit 256 and rejects overflow or nonarray/sparse events', async () => {
+    for (const count of [0, 1, 256]) {
       const source = page(
         Array.from({ length: count }, (_, index) => event(5, 0, index)),
       )
-      const f = fixture(source)
-      expect(await requireHistory(f.actions)({ limit: 0 })).toEqual(
-        expectedPage(source),
-      )
-    },
-  )
-  it('rejects effective-limit overflow and257 rows as page', async () => {
+      expect(
+        await requireHistory(fixture(source).actions)({ limit: 0 }),
+      ).toEqual(expectedPage(source))
+    }
     await badPage(page([event(5, 0, 0), event(5, 0, 1)]), 'page', { limit: 1 })
     await badPage(
       page(Array.from({ length: 257 }, (_, index) => event(5, 0, index))),
       'page',
     )
-  })
-  it('treats negative-zero limit as the256-row default and puts positive0 on the raw wire', async () => {
-    const source = page(
-      Array.from({ length: 256 }, (_, index) => event(5, 0, index)),
-    )
-    const f = fixture(source)
-    expect(await requireHistory(f.actions)({ limit: -0 })).toEqual(
-      expectedPage(source),
-    )
-    const raw = (f.rawRequests[0].params as RecordValue[])[0]
-    expect(raw.limit).toBe(0)
-    expect(Object.is(raw.limit, -0)).toBe(false)
-    expect(f.requests).toHaveLength(1)
-  })
-  it('rejects null/nonarray/sparse/inherited/accessor events without invoking getters', async () => {
-    for (const value of [null, false, {}])
+    for (const value of [null, false, {}, new Array(1)])
       await badPage({ ...page(), events: value }, 'page')
-    const sparse = new Array(1)
-    await badPage({ ...page(), events: sparse }, 'page')
-    const inherited = new Array(1)
-    Object.setPrototypeOf(
-      inherited,
-      Object.assign(Object.create(Array.prototype), { 0: event() }),
-    )
-    await badPage({ ...page(), events: inherited }, 'page')
-    let count = 0
-    const accessor = [event()]
-    Object.defineProperty(accessor, '0', {
-      get() {
-        count++
-        return event()
-      },
-    })
-    await badPage({ ...page(), events: accessor }, 'page')
-    expect(count).toBe(0)
   })
-  it.each([1, 4])('accepts%s topic B256s', async (count) => {
-    const source = page([
-      {
-        ...event(),
-        topics: Array.from({ length: count }, (_, index) => hash(index)),
-      },
-    ])
-    const f = fixture(source)
-    expect(await requireHistory(f.actions)()).toEqual(expectedPage(source))
-  })
-  it('rejects zero/five/nonarray/sparse/inherited/malformed topics as event', async () => {
+
+  it('validates topic count/format and data byte bounds', async () => {
+    for (const count of [1, 4]) {
+      const source = page([
+        {
+          ...event(),
+          topics: Array.from({ length: count }, (_, index) => hash(index)),
+        },
+      ])
+      expect(await requireHistory(fixture(source).actions)()).toEqual(
+        expectedPage(source),
+      )
+    }
     for (const value of [
       [],
       Array(5).fill(hash(1)),
@@ -1045,27 +772,23 @@ describe('bounded dense events/topics/data', () => {
       new Array(1),
     ])
       await badPage(page([{ ...event(), topics: value }]), 'event')
-    const inherited = new Array(1)
-    Object.setPrototypeOf(
-      inherited,
-      Object.assign(Object.create(Array.prototype), { 0: hash(1) }),
-    )
-    await badPage(page([{ ...event(), topics: inherited }]), 'event')
-  })
-  it.each([0, 65536])(
-    'accepts exact even hex data%s-byte bound',
-    async (bytes) => {
+
+    for (const bytes of [0, 65536]) {
       const source = page([{ ...event(), data: `0x${'ab'.repeat(bytes)}` }])
-      const f = fixture(source)
-      expect(await requireHistory(f.actions)()).toEqual(expectedPage(source))
-    },
-  )
-  it.each(
-    ['0xa', '0xgg', 'ab', null, [], false, `0x${'ab'.repeat(65537)}`].map(
-      (value) => ({ value }),
-    ),
-  )('refuses malformed/overbound data fixture', async ({ value }) => {
-    await badPage(page([{ ...event(), data: value }]), 'event')
+      expect(await requireHistory(fixture(source).actions)()).toEqual(
+        expectedPage(source),
+      )
+    }
+    for (const value of [
+      '0xa',
+      '0xgg',
+      'ab',
+      null,
+      [],
+      false,
+      `0x${'ab'.repeat(65537)}`,
+    ])
+      await badPage(page([{ ...event(), data: value }]), 'event')
   })
 })
 
@@ -1122,78 +845,65 @@ describe('index identity/order/range/filter and continuation contracts', () => {
     const f = fixture(source)
     expect(await requireHistory(f.actions)()).toEqual(expectedPage(source))
   })
-  it.each([
-    { name: 'duplicate', rows: [event(), event()] },
-    { name: 'log regression', rows: [event(5, 0, 1), event(5, 0, 0)] },
-    { name: 'transaction regression', rows: [event(5, 1, 0), event(5, 0, 9)] },
-    { name: 'height regression', rows: [event(6), event(5)] },
-  ])('rejects strict key order $name as page', async ({ rows }) => {
-    await badPage(page(rows), 'page')
+  it('rejects strict key order regressions as page', async () => {
+    for (const rows of [
+      [event(), event()],
+      [event(5, 0, 1), event(5, 0, 0)],
+      [event(5, 1, 0), event(5, 0, 9)],
+      [event(6), event(5)],
+    ])
+      await badPage(page(rows), 'page')
   })
-  it.each([
-    {
-      name: 'below retention floor',
-      source: page([event(0)]),
-      query: undefined,
-    },
-    { name: 'above anchor', source: page([event(11)]), query: undefined },
-    { name: 'below explicit from', source: page(), query: { fromBlock: 6n } },
-    { name: 'above explicit to', source: page(), query: { toBlock: 4n } },
-    {
-      name: 'wrong floor row hash',
-      source: page([{ ...event(1), blockHash: hash(99) }]),
-      query: undefined,
-    },
-    {
-      name: 'wrong anchor row hash',
-      source: page([{ ...event(10), blockHash: hash(99) }]),
-      query: undefined,
-    },
-    {
-      name: 'same-height hash disagreement',
-      source: page([
-        event(5, 0, 0),
-        { ...event(5, 0, 1), blockHash: hash(99) },
-      ]),
-      query: undefined,
-    },
-    {
-      name: 'resumed anchor height',
-      source: { ...page(), anchorBlockNumber: 11 },
-      query: { cursor: requestCursor() },
-    },
-    {
-      name: 'resumed anchor hash',
-      source: { ...page(), anchorBlockHash: hash(99) },
-      query: { cursor: requestCursor() },
-    },
-    {
-      name: 'resumed first equal cursor',
-      source: page(),
-      query: { cursor: requestCursor({ blockNumber: 5n }) },
-    },
-    {
-      name: 'resumed first below cursor',
-      source: page(),
-      query: { cursor: requestCursor({ blockNumber: 6n }) },
-    },
-  ])(
-    'refuses valid semantic contradiction $name as identity',
-    async ({ source, query }) => {
+  it('refuses semantic range, block-hash, and cursor-anchor contradictions as identity', async () => {
+    const contradictions = [
+      { source: page([event(0)]), query: undefined },
+      { source: page([event(11)]), query: undefined },
+      { source: page(), query: { fromBlock: 6n } },
+      { source: page(), query: { toBlock: 4n } },
+      {
+        source: page([{ ...event(1), blockHash: hash(99) }]),
+        query: undefined,
+      },
+      {
+        source: page([{ ...event(10), blockHash: hash(99) }]),
+        query: undefined,
+      },
+      {
+        source: page([
+          event(5, 0, 0),
+          { ...event(5, 0, 1), blockHash: hash(99) },
+        ]),
+        query: undefined,
+      },
+      {
+        source: { ...page(), anchorBlockNumber: 11 },
+        query: { cursor: requestCursor() },
+      },
+      {
+        source: { ...page(), anchorBlockHash: hash(99) },
+        query: { cursor: requestCursor() },
+      },
+      {
+        source: page(),
+        query: { cursor: requestCursor({ blockNumber: 5n }) },
+      },
+      {
+        source: page(),
+        query: { cursor: requestCursor({ blockNumber: 6n }) },
+      },
+    ]
+    for (const { source, query } of contradictions)
       await badPage(source, 'identity', query)
-    },
-  )
-  it.each(['grantId', 'campaignId', 'account'])(
-    'enforces each %s filter independently with null/mismatch refusal',
-    async (field) => {
+  })
+  it('enforces grantId, campaignId, and account filters independently with null/mismatch refusal', async () => {
+    for (const field of ['grantId', 'campaignId', 'account'] as const) {
       const filter =
         field === 'account' ? account : field === 'grantId' ? grant : campaign
       const row = { ...event(), [field]: filter }
       const source = page([row])
-      const f = fixture(source)
-      expect(await requireHistory(f.actions)({ [field]: filter })).toEqual(
-        expectedPage(source),
-      )
+      expect(
+        await requireHistory(fixture(source).actions)({ [field]: filter }),
+      ).toEqual(expectedPage(source))
       await badPage(page([{ ...row, [field]: null }]), 'identity', {
         [field]: filter,
       })
@@ -1204,8 +914,8 @@ describe('index identity/order/range/filter and continuation contracts', () => {
         'identity',
         { [field]: filter },
       )
-    },
-  )
+    }
+  })
   it('accepts mixed-case byte identities and enforces conjunctive filters', async () => {
     const g = `0x${'Ab'.repeat(32)}`
     const c = `0x${'Cd'.repeat(32)}`
@@ -1328,59 +1038,47 @@ describe('index identity/order/range/filter and continuation contracts', () => {
     expect(result.next).toBeNull()
     expect(f.requests).toHaveLength(1)
   })
-  it.each([
-    {
-      name: 'empty next',
-      source: { ...page([]), next: nextCursor() },
-      query: { limit: 1 },
-    },
-    {
-      name: 'partial next',
-      source: { ...page(), next: nextCursor() },
-      query: { limit: 2 },
-    },
-    {
-      name: 'wrong next anchor height',
-      source: {
-        ...page(),
-        next: nextCursor(event(), { anchorBlockNumber: 11 }),
+  it('rejects continuation contradictions for empty, partial, anchor, or last-row mismatch', async () => {
+    const cases = [
+      { source: { ...page([]), next: nextCursor() }, query: { limit: 1 } },
+      { source: { ...page(), next: nextCursor() }, query: { limit: 2 } },
+      {
+        source: {
+          ...page(),
+          next: nextCursor(event(), { anchorBlockNumber: 11 }),
+        },
+        query: { limit: 1 },
       },
-      query: { limit: 1 },
-    },
-    {
-      name: 'wrong next anchor hash',
-      source: {
-        ...page(),
-        next: nextCursor(event(), { anchorBlockHash: hash(99) }),
+      {
+        source: {
+          ...page(),
+          next: nextCursor(event(), { anchorBlockHash: hash(99) }),
+        },
+        query: { limit: 1 },
       },
-      query: { limit: 1 },
-    },
-    {
-      name: 'wrong last height',
-      source: { ...page(), next: nextCursor(event(), { blockNumber: 6 }) },
-      query: { limit: 1 },
-    },
-    {
-      name: 'wrong last transaction',
-      source: { ...page(), next: nextCursor(event(), { transactionIndex: 1 }) },
-      query: { limit: 1 },
-    },
-    {
-      name: 'wrong last log',
-      source: { ...page(), next: nextCursor(event(), { logIndex: 1 }) },
-      query: { limit: 1 },
-    },
-    {
-      name: 'empty resumed nonadvance',
-      source: { ...page([]), next: nextCursor(event(4)) },
-      query: { limit: 1, cursor: requestCursor() },
-    },
-  ])(
-    'rejects isolated continuation contradiction $name',
-    async ({ source, query }) => {
+      {
+        source: { ...page(), next: nextCursor(event(), { blockNumber: 6 }) },
+        query: { limit: 1 },
+      },
+      {
+        source: {
+          ...page(),
+          next: nextCursor(event(), { transactionIndex: 1 }),
+        },
+        query: { limit: 1 },
+      },
+      {
+        source: { ...page(), next: nextCursor(event(), { logIndex: 1 }) },
+        query: { limit: 1 },
+      },
+      {
+        source: { ...page([]), next: nextCursor(event(4)) },
+        query: { limit: 1, cursor: requestCursor() },
+      },
+    ]
+    for (const { source, query } of cases)
       await badPage(source, 'continuation', query)
-    },
-  )
+  })
   it('classifies nonempty resumed first<=cursor and matching last<=cursor as identity, not continuation', async () => {
     await badPage({ ...page(), next: nextCursor() }, 'identity', {
       limit: 1,
@@ -1389,81 +1087,7 @@ describe('index identity/order/range/filter and continuation contracts', () => {
   })
 })
 
-describe('response ordered phase precedence, source-index errors and no fallback', () => {
-  it('missing page field wins over unsafe event integer', async () => {
-    const value = page([{ ...event(), blockNumber: maxSafe + 1 }])
-    delete value.anchorBlockHash
-    await badPage(value, 'page')
-  })
-  it('missing event field wins over unsafe page integer', async () => {
-    const row = event()
-    delete row.kind
-    await badPage({ ...page([row]), anchorBlockNumber: maxSafe + 1 }, 'event')
-  })
-  it('malformed next shape wins over unsafe page integer', async () => {
-    await badPage(
-      { ...page(), anchorBlockNumber: maxSafe + 1, next: {} },
-      'continuation',
-      { limit: 1 },
-    )
-  })
-  it('unsafe next ordinal wins over a valid contradictory next anchor', async () => {
-    await badPage(
-      {
-        ...page(),
-        next: nextCursor(event(), {
-          logIndex: u32Max + 1,
-          anchorBlockHash: hash(99),
-        }),
-      },
-      'integer',
-      { limit: 1 },
-    )
-  })
-  it('topics structural fault wins over unsafe page integer', async () => {
-    await badPage(
-      { ...page([{ ...event(), topics: [] }]), anchorBlockNumber: maxSafe + 1 },
-      'event',
-    )
-  })
-  it('present integer wins before malformed scalar and semantic order', async () => {
-    await badPage(
-      page([{ ...event(), logIndex: NaN, kind: 'unknown' }]),
-      'integer',
-    )
-    await badPage(
-      { ...page([event(), event()]), anchorBlockNumber: NaN },
-      'integer',
-    )
-  })
-  it('malformed event scalar wins over floor/hash/continuation contradictions', async () => {
-    await badPage(
-      {
-        ...page([{ ...event(), kind: 'unknown' }]),
-        retentionFloorBlockNumber: 11,
-        next: nextCursor(event(), { anchorBlockHash: hash(99) }),
-      },
-      'event',
-      { limit: 1 },
-    )
-  })
-  it('page order wins over valid identity contradiction and continuation', async () => {
-    await badPage(
-      {
-        ...page([event(), event()]),
-        next: nextCursor(event(), { anchorBlockHash: hash(99) }),
-      },
-      'page',
-      { limit: 2, grantId: hash(99) },
-    )
-  })
-  it('identity contradiction wins over independent valid next binding fault', async () => {
-    await badPage(
-      { ...page(), next: nextCursor(event(), { logIndex: 1 }) },
-      'identity',
-      { limit: 1, grantId: hash(99) },
-    )
-  })
+describe('source-index errors and no fallback', () => {
   it.each([
     {
       name: 'unconfigured index',

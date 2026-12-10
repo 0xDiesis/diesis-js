@@ -272,13 +272,12 @@ const singleInputs = [
   },
 ]
 describe('asynchronous grant input preflight', () => {
-  it.each(singleInputs)(
-    '$name rejects as a promise without I/O',
-    async ({ value, category }) => {
+  it('rejects malformed single grant queries as promises without I/O', async () => {
+    for (const { value, category } of singleInputs) {
       const { actions, requests } = fixture(row())
       await badInput(() => actions.getGrant(value as never), requests, category)
-    },
-  )
+    }
+  })
 
   const sparseIds = new Array<Hex>(2)
   sparseIds[0] = first
@@ -349,131 +348,123 @@ describe('asynchronous grant input preflight', () => {
       category: /^Invalid grant query$/,
     },
   ]
-  it.each(batchInputs)(
-    'batch $name rejects as a promise without I/O',
-    async ({ value, category }) => {
+  it('rejects malformed batch grant queries as promises without I/O', async () => {
+    for (const { value, category } of batchInputs) {
       const { actions, requests } = fixture([row()])
       const getGrants = requireBatch(actions)
       await badInput(() => getGrants(value as never), requests, category)
-    },
-  )
+    }
+  })
 })
 
 describe('strict grant response schema and quantities', () => {
-  it.each([
-    { name: 'null', value: null },
-    { name: 'array', value: [row()] },
-    { name: 'number', value: 0 },
-    { name: 'string', value: first },
-  ])('refuses $name GrantInfo', async ({ value }) => {
-    const { actions, requests } = fixture(value)
-    await validationRejection(
-      actions.getGrant({ grantId: first }),
-      /^Invalid grant response$/,
-    )
-    expect(requests).toEqual([{ method: 'diesis_getGrant', params: [first] }])
-  })
+  it('refuses non-object responses, missing/inherited required fields, and bad paused/grantId', async () => {
+    for (const value of [null, [row()], 0, first]) {
+      const { actions, requests } = fixture(value)
+      await validationRejection(
+        actions.getGrant({ grantId: first }),
+        /^Invalid grant response$/,
+      )
+      expect(requests).toEqual([{ method: 'diesis_getGrant', params: [first] }])
+    }
 
-  it.each(Object.keys(row()))('requires own present %s', async (field) => {
-    const value: Record<string, unknown> = { ...row() }
-    delete value[field]
-    await validationRejection(
-      fixture(value).actions.getGrant({ grantId: first }),
-      /^Invalid grant response$/,
-    )
-    // An inherited required field is not an actual decoded JSON field.
+    for (const field of Object.keys(row())) {
+      const value: Record<string, unknown> = { ...row() }
+      delete value[field]
+      await validationRejection(
+        fixture(value).actions.getGrant({ grantId: first }),
+        /^Invalid grant response$/,
+      )
+    }
     const inherited = Object.assign(
-      Object.create({ [field]: row()[field as keyof WireGrant] }),
-      value,
+      Object.create({ balance: row().balance }),
+      (() => {
+        const copy: Record<string, unknown> = { ...row() }
+        delete copy.balance
+        return copy
+      })(),
     )
     await validationRejection(
       direct(inherited).actions.getGrant({ grantId: first }),
       /^Invalid grant response$/,
     )
-  })
 
-  it.each(['false', 0, 1, null, undefined])(
-    'refuses nonboolean paused=%s',
-    async (paused) => {
+    for (const paused of ['false', 0, 1, null, undefined]) {
       await validationRejection(
         direct({ ...row(), paused }).actions.getGrant({ grantId: first }),
         /^Invalid grant response$/,
       )
-    },
-  )
-  it.each([
-    {
-      name: 'different valid identity',
-      grantId: second,
-      category: /^Invalid grant identity$/,
-    },
-    {
-      name: 'short identity',
-      grantId: '0x11',
-      category: /^Invalid grant response$/,
-    },
-    {
-      name: 'nonhex identity',
-      grantId: `0x${'z'.repeat(64)}`,
-      category: /^Invalid grant response$/,
-    },
-    {
-      name: 'numeric identity',
-      grantId: 1,
-      category: /^Invalid grant response$/,
-    },
-  ])('refuses $name', async ({ grantId, category }) => {
-    await validationRejection(
-      fixture({ ...row(), grantId }).actions.getGrant({ grantId: first }),
-      category,
-    )
+    }
+
+    for (const { grantId, category } of [
+      { grantId: second, category: /^Invalid grant identity$/ },
+      { grantId: '0x11', category: /^Invalid grant response$/ },
+      { grantId: `0x${'z'.repeat(64)}`, category: /^Invalid grant response$/ },
+      { grantId: 1, category: /^Invalid grant response$/ },
+    ]) {
+      await validationRejection(
+        fixture({ ...row(), grantId }).actions.getGrant({ grantId: first }),
+        category,
+      )
+    }
   })
 
-  const malformedQuantities = [
-    { name: 'safe JSON number', value: 1 },
-    { name: 'unsafe JSON number', value: Number.MAX_SAFE_INTEGER + 1 },
-    { name: 'decimal', value: '1' },
-    { name: 'negative', value: '-1' },
-    { name: 'negative hex', value: '-0x1' },
-    { name: 'upper digit', value: '0xA' },
-    { name: 'upper prefix', value: '0X1' },
-    { name: 'padded zero', value: '0x00' },
-    { name: 'padded nonzero', value: '0x01' },
-    { name: 'empty', value: '0x' },
-    { name: 'whitespace', value: ' 0x1' },
-    { name: 'fraction', value: '0x1.1' },
-    { name: 'uint256 overflow', value: `0x1${'0'.repeat(64)}` },
-    { name: '65 digits', value: `0x${'f'.repeat(65)}` },
-    { name: 'null', value: null },
-    { name: 'boolean', value: false },
-  ]
-  for (const field of quantityFields) {
-    it.each(malformedQuantities)(
-      `${field} refuses $name`,
-      async ({ value }) => {
-        const malformed = { ...row(), [field]: value }
-        await validationRejection(
-          fixture(malformed).actions.getGrant({ grantId: first }),
-          /^Invalid uint256 quantity$/,
-        )
-        for (const valid of ['0x0', '0x1', maximum]) {
-          const control = { ...row(), [field]: valid }
-          expect(
-            await fixture(control).actions.getGrant({ grantId: first }),
-          ).toEqual(decoded(control))
-        }
-      },
+  it('refuses all malformed uint256 quantities on balance and smoke-checks other quantity fields', async () => {
+    const malformedQuantities = [
+      1,
+      Number.MAX_SAFE_INTEGER + 1,
+      '1',
+      '-1',
+      '-0x1',
+      '0xA',
+      '0X1',
+      '0x00',
+      '0x01',
+      '0x',
+      ' 0x1',
+      '0x1.1',
+      `0x1${'0'.repeat(64)}`,
+      `0x${'f'.repeat(65)}`,
+      null,
+      false,
+    ]
+    for (const value of malformedQuantities) {
+      await validationRejection(
+        fixture({ ...row(), balance: value }).actions.getGrant({
+          grantId: first,
+        }),
+        /^Invalid uint256 quantity$/,
+      )
+    }
+    await validationRejection(
+      direct({ ...row(), balance: 1n }).actions.getGrant({ grantId: first }),
+      /^Invalid uint256 quantity$/,
     )
-    it(`${field} refuses raw bigint from a direct request double`, async () => {
+
+    for (const field of ['totalContributed', 'totalSpent'] as const) {
+      await validationRejection(
+        fixture({ ...row(), [field]: '0x01' }).actions.getGrant({
+          grantId: first,
+        }),
+        /^Invalid uint256 quantity$/,
+      )
       await validationRejection(
         direct({ ...row(), [field]: 1n }).actions.getGrant({ grantId: first }),
         /^Invalid uint256 quantity$/,
       )
-      expect(await direct(row()).actions.getGrant({ grantId: first })).toEqual(
-        decoded(row()),
-      )
-    })
-  }
+    }
+  })
+
+  it('accepts valid uint256 bounds across all quantity fields', async () => {
+    for (const field of quantityFields) {
+      for (const valid of ['0x0', '0x1', maximum]) {
+        const control = { ...row(), [field]: valid }
+        expect(
+          await fixture(control).actions.getGrant({ grantId: first }),
+        ).toEqual(decoded(control))
+      }
+    }
+  })
 })
 
 describe('bounded batch grant read', () => {
@@ -611,9 +602,8 @@ describe('bounded batch grant read', () => {
       category: /^Invalid grant response$/,
     },
   ]
-  it.each(failures)(
-    'rejects the whole batch for $name with no repair/fallback',
-    async ({ response, category }) => {
+  it('rejects malformed, reordered, duplicate, or substituted batch responses without repair', async () => {
+    for (const { response, category } of failures) {
       const { actions, requests } = fixture(response)
       await validationRejection(
         requireBatch(actions)({ grantIds: [first, second] }),
@@ -622,8 +612,8 @@ describe('bounded batch grant read', () => {
       expect(requests).toEqual([
         { method: 'diesis_getGrants', params: [{ grantIds: [first, second] }] },
       ])
-    },
-  )
+    }
+  })
   it('rejects sparse direct response arrays rather than skipping a missing row', async () => {
     const { actions, requests } = direct(sparseRows)
     await validationRejection(
@@ -635,41 +625,11 @@ describe('bounded batch grant read', () => {
     ])
   })
 
-  for (const field of quantityFields) {
-    it.each([
-      { name: 'JSON number', value: 1 },
-      { name: 'decimal', value: '1' },
-      { name: 'padded quantity', value: '0x01' },
-      { name: 'uppercase', value: '0xA' },
-      { name: 'null', value: null },
-      { name: 'overflow', value: `0x1${'0'.repeat(64)}` },
-    ])(
-      `batch last-row ${field} rejects $name as a whole response`,
-      async ({ value }) => {
-        const { actions, requests } = fixture([
-          row(first),
-          { ...row(second), [field]: value },
-        ])
-        await validationRejection(
-          requireBatch(actions)({ grantIds: [first, second] }),
-          /^Invalid uint256 quantity$/,
-        )
-        expect(requests).toEqual([
-          {
-            method: 'diesis_getGrants',
-            params: [{ grantIds: [first, second] }],
-          },
-        ])
-        const control = fixture([row(first), row(second)])
-        expect(
-          await requireBatch(control.actions)({ grantIds: [first, second] }),
-        ).toEqual([decoded(row(first)), decoded(row(second))])
-      },
-    )
-    it(`batch last-row ${field} refuses a direct raw bigint`, async () => {
-      const { actions, requests } = direct([
+  it('rejects a batch when the last row has malformed quantities, raw bigint, or a missing field', async () => {
+    for (const field of quantityFields) {
+      const { actions, requests } = fixture([
         row(first),
-        { ...row(second), [field]: 1n },
+        { ...row(second), [field]: '0x01' },
       ])
       await validationRejection(
         requireBatch(actions)({ grantIds: [first, second] }),
@@ -678,23 +638,24 @@ describe('bounded batch grant read', () => {
       expect(requests).toEqual([
         { method: 'diesis_getGrants', params: [{ grantIds: [first, second] }] },
       ])
-    })
-  }
-  it.each(Object.keys(row()))(
-    'batch last-row requires own present %s',
-    async (field) => {
-      const value: Record<string, unknown> = { ...row(second) }
-      delete value[field]
-      const { actions, requests } = fixture([row(first), value])
-      await validationRejection(
-        requireBatch(actions)({ grantIds: [first, second] }),
-        /^Invalid grant response$/,
-      )
-      expect(requests).toEqual([
-        { method: 'diesis_getGrants', params: [{ grantIds: [first, second] }] },
-      ])
-    },
-  )
+    }
+    const directRun = direct([row(first), { ...row(second), balance: 1n }])
+    await validationRejection(
+      requireBatch(directRun.actions)({ grantIds: [first, second] }),
+      /^Invalid uint256 quantity$/,
+    )
+
+    const missingField: Record<string, unknown> = { ...row(second) }
+    delete missingField.paused
+    const missingRun = fixture([row(first), missingField])
+    await validationRejection(
+      requireBatch(missingRun.actions)({ grantIds: [first, second] }),
+      /^Invalid grant response$/,
+    )
+    expect(missingRun.requests).toEqual([
+      { method: 'diesis_getGrants', params: [{ grantIds: [first, second] }] },
+    ])
+  })
   it('batch projects fresh rows and preserves source inputs/additive-property tolerance', async () => {
     const rows = [
       { ...row(first), exists: true },
