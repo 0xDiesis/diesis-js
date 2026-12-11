@@ -67,7 +67,7 @@ export type PlaceAction = {
   reduceOnly: boolean
   /**
    * Signed market units. Omission preserves legacy pricing version 0.
-   * Version 1 selects immutable scaled units on supported new spot markets.
+   * Version 1 selects immutable scaled units on supported markets.
    * Runtime capability and canonical market metadata must be checked before use.
    */
   pricingVersion?: 0 | 1
@@ -107,7 +107,6 @@ export type CancelReplaceAction = {
   replacementPostOnly: boolean
   replacementReduceOnly: boolean
   /** Signed replacement units, checked before native cancellation or reservation. */
-  /** Version 1 is supported only by the scaled spot execution profile. */
   replacementPricingVersion?: 0 | 1
   replacementMarginType: ExchangeActionMarginType
   replacementPriceTicks: bigint
@@ -1403,7 +1402,45 @@ export function decodeExchangeActionBatch(encoded: Hex): ExchangeActionBatch {
   return batch
 }
 
-/** ABI-encode the top-level precompile call without adding action signatures/nonces. */
+// The wire codec also handles historical and inactive policies. Check the
+// selected execution path only when constructing a transaction for a book.
+function validateExecutionPolicy(
+  book: ExchangeBook,
+  action: ExchangeAction,
+  index: number,
+): void {
+  if (book === 'spot' && action.kind === 'adjustPositionCollateral') {
+    throw new Error(`actions[${index}]: spot has no position collateral`)
+  }
+  if (action.kind !== 'place' && action.kind !== 'cancelReplace') return
+  const replace = action.kind === 'cancelReplace'
+  const postOnly = replace ? action.replacementPostOnly : action.postOnly
+  const tif = replace ? action.replacementTimeInForce : action.timeInForce
+  if (postOnly && tif.kind !== 'gtc') {
+    throw new Error(
+      `actions[${index}]: post-only execution requires a GTC limit order`,
+    )
+  }
+  if (book !== 'spot') return
+  if (
+    replace &&
+    (action.replacementOrderKind !== 'limit' || tif.kind === 'gtd')
+  ) {
+    throw new Error(
+      `actions[${index}]: spot replacements require a GTC, IOC, or FOK limit order`,
+    )
+  }
+  if (replace ? action.replacementReduceOnly : action.reduceOnly) {
+    throw new Error(`actions[${index}]: spot orders cannot be reduce-only`)
+  }
+  if (action.marginContribution !== undefined) {
+    throw new Error(
+      `actions[${index}]: spot orders cannot include a margin contribution`,
+    )
+  }
+}
+
+/** Check execution policies and ABI-encode the call without adding action signatures/nonces. */
 export function prepareExchangeActionsTransaction(parameters: {
   book: ExchangeBook
   batch: ExchangeActionBatch
@@ -1413,6 +1450,9 @@ export function prepareExchangeActionsTransaction(parameters: {
   if (parameters.book === 'spot') to = DIESIS_SPOT_BOOK
   else if (parameters.book === 'perpetual') to = DIESIS_PERPS_BOOK
   else throw new Error(`unknown exchange book ${String(parameters.book)}`)
+  parameters.batch.actions.forEach((action, index) =>
+    validateExecutionPolicy(parameters.book, action, index),
+  )
   return {
     to,
     data: encodeFunctionData({

@@ -936,11 +936,105 @@ describe('canonical exchange action V2 wire', () => {
 })
 
 // Pricing changes only flags bit 0x04, preserving all record lengths and option bytes.
-describe('signed DXA2 pricing version', () => {
-  const replacement = (): CancelReplaceAction => ({
-    ...(canonicalBatches().continue_mixed_ordering!
-      .actions[4] as CancelReplaceAction),
+const replacement = (): CancelReplaceAction => ({
+  ...(canonicalBatches().continue_mixed_ordering!
+    .actions[4] as CancelReplaceAction),
+})
+
+describe('DXA2 execution policies', () => {
+  const expiry = { kind: 'gtd', expiry: 999n } as const
+  const post = { ...place(), postOnly: true, maxFills: 0, maxPriceLevels: 0 }
+  const postReplace = {
+    ...replacement(),
+    replacementPostOnly: true,
+    maxFills: 0,
+    maxPriceLevels: 0,
+  }
+
+  it.each(['spot', 'perpetual'] as const)(
+    'requires GTC for %s post-only orders before signing, preserving the wire format',
+    (book) => {
+      for (const action of [
+        { ...post, timeInForce: expiry },
+        { ...postReplace, replacementTimeInForce: expiry },
+      ]) {
+        const batch: ExchangeActionBatch = {
+          atomicity: 'continueOnReject',
+          actions: [place(7), action],
+        }
+        expect(
+          decodeExchangeActionBatch(encodeExchangeActionBatch(batch)),
+        ).toEqual(batch)
+        let signed = false
+        expect(() =>
+          signExchangeActionsTransaction(
+            {
+              signTransaction: async () => {
+                signed = true
+                return '0x' as const
+              },
+            },
+            {
+              book,
+              batch,
+              transaction: { type: 'eip1559', chainId: 1980, nonce: 1 },
+            },
+          ),
+        ).toThrow(/actions\[1\].*post-only.*GTC/)
+        expect(signed).toBe(false)
+      }
+      for (const action of [
+        post,
+        postReplace,
+        { ...place(), timeInForce: expiry },
+      ]) {
+        const batch: ExchangeActionBatch = {
+          atomicity: 'atomicAll',
+          actions: [action],
+        }
+        expect(
+          prepareExchangeActionsTransaction({ book, batch }).data,
+        ).toContain(encodeExchangeActionBatch(batch).slice(2))
+      }
+    },
+  )
+
+  it('keeps perpetual-only actions and replacements off the spot book', () => {
+    const actions: ExchangeActionBatch['actions'] = [
+      { ...place(), reduceOnly: true },
+      { ...place(), marginContribution: 1n },
+      { ...replacement(), replacementReduceOnly: true },
+      { ...replacement(), marginContribution: 1n },
+      { ...replacement(), replacementTimeInForce: expiry },
+      {
+        ...replacement(),
+        replacementOrderKind: 'market',
+        replacementPriceTicks: 0n,
+        replacementTimeInForce: { kind: 'ioc' },
+      },
+      {
+        kind: 'adjustPositionCollateral',
+        clientActionId: repeated(1, 16),
+        marketId: repeated(1, 32),
+        collateralDelta: 1n,
+      },
+    ]
+    for (const action of actions) {
+      const batch: ExchangeActionBatch = {
+        atomicity: 'atomicAll',
+        actions: [action],
+      }
+      expect(() =>
+        prepareExchangeActionsTransaction({ book: 'spot', batch }),
+      ).toThrow(/actions\[0\].*spot/)
+      expect(() =>
+        prepareExchangeActionsTransaction({ book: 'perpetual', batch }),
+      ).not.toThrow()
+    }
   })
+})
+
+describe('signed DXA2 pricing version', () => {
   const encodeSingle = (action: PlaceAction | CancelReplaceAction): Hex =>
     encodeExchangeActionBatch({ atomicity: 'atomicAll', actions: [action] })
 
