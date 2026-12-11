@@ -417,21 +417,43 @@ describe('manual source-root/subpath Patron history native44bed contract', () =>
 })
 
 describe('request preflight one-fault categories and bounds', () => {
-  it('enforces strict own-data records and rejects unknown keys on query and cursor', async () => {
+  it('enforces strict own-data records and rejects unknown/symbol keys and getters on query and cursor', async () => {
     await badQuery({ scanBudget: 4096 }, 'query')
+    await badQuery({ [Symbol('unknown')]: 1 }, 'query')
     await badQuery(inheritedField({ limit: 1 }, 'limit'), 'query')
     await badQuery({ cursor: requestCursor({ unknown: 0 }) }, 'cursor')
-    let evaluations = 0
+    await badQuery(
+      { cursor: { ...requestCursor(), [Symbol('extra')]: true } },
+      'cursor',
+    )
+    await badQuery(
+      { cursor: inheritedField(requestCursor(), 'blockNumber') },
+      'cursor',
+    )
+
+    let queryEvaluations = 0
     const withGetter = {}
     Object.defineProperty(withGetter, 'grantId', {
       enumerable: true,
       get() {
-        evaluations++
+        queryEvaluations++
         return grant
       },
     })
     await badQuery(withGetter, 'query')
-    expect(evaluations).toBe(0)
+    expect(queryEvaluations).toBe(0)
+
+    let cursorEvaluations = 0
+    const accessorCursor = requestCursor()
+    Object.defineProperty(accessorCursor, 'blockNumber', {
+      enumerable: true,
+      get() {
+        cursorEvaluations++
+        return 4n
+      },
+    })
+    await badQuery({ cursor: accessorCursor }, 'cursor')
+    expect(cursorEvaluations).toBe(0)
   })
 
   it('rejects malformed query shapes, filters, block heights, and limits before IO', async () => {
@@ -564,6 +586,46 @@ describe('request preflight one-fault categories and bounds', () => {
       },
     ])
   })
+
+  it('normalizes raw request -0 ordinals and limit before JSON crosses viem', async () => {
+    const f = fixture(page([]))
+    await requireHistory(f.actions)({
+      limit: -0,
+      cursor: requestCursor({ transactionIndex: -0, logIndex: -0 }),
+    })
+    const raw = (f.rawRequests[0].params as RecordValue[])[0]
+    expect(raw.limit).toBe(0)
+    expect(Object.is(raw.limit, -0)).toBe(false)
+    for (const key of ['transactionIndex', 'logIndex']) {
+      expect(raw.cursor[key]).toBe(0)
+      expect(Object.is(raw.cursor[key], -0)).toBe(false)
+    }
+  })
+
+  it('preserves request dual-fault error-category precedence', async () => {
+    const cases: Array<{ value: unknown; category: Category }> = [
+      {
+        value: { extra: true, cursor: requestCursor({ logIndex: NaN }) },
+        category: 'query',
+      },
+      { value: { grantId: null, limit: NaN }, category: 'query' },
+      { value: { grantId: null, cursor: {} }, category: 'query' },
+      { value: { cursor: {}, limit: NaN }, category: 'cursor' },
+      {
+        value: {
+          grantId: '0x1',
+          cursor: requestCursor({ anchorBlockHash: '0x1' }),
+        },
+        category: 'query',
+      },
+      { value: { grantId: '0x1', limit: NaN }, category: 'integer' },
+      {
+        value: { fromBlock: 9n, toBlock: 2n, cursor: requestCursor() },
+        category: 'cursor',
+      },
+    ]
+    for (const { value, category } of cases) await badQuery(value, category)
+  })
 })
 
 describe('direct page structural/integer/event decoding', () => {
@@ -610,6 +672,37 @@ describe('direct page structural/integer/event decoding', () => {
       await badPage({ ...page(), next }, 'continuation', { limit: 1 })
     }
     await badPage(inheritedField(page(), 'anchorBlockHash'), 'page')
+
+    for (const place of ['page', 'event', 'next', 'topic'] as const) {
+      let evaluations = 0
+      const value = page()
+      let target: object = value
+      let key: PropertyKey = 'anchorBlockNumber'
+      if (place === 'event') {
+        target = value.events[0]
+        key = 'kind'
+      } else if (place === 'next') {
+        value.next = nextCursor()
+        target = value.next
+        key = 'blockNumber'
+      } else if (place === 'topic') {
+        target = value.events[0].topics
+        key = '0'
+      }
+      Object.defineProperty(target, key, {
+        enumerable: true,
+        get() {
+          evaluations++
+          return 1
+        },
+      })
+      await badPage(
+        value,
+        place === 'page' ? 'page' : place === 'next' ? 'continuation' : 'event',
+        { limit: 1 },
+      )
+      expect(evaluations).toBe(0)
+    }
   })
 
   it('refuses invalid page, event, and next integer fields and unsafe JSON u64s', async () => {
@@ -676,6 +769,31 @@ describe('direct page structural/integer/event decoding', () => {
       const f = fixture(source)
       expect(await requireHistory(f.actions)()).toEqual(expectedPage(source))
     }
+
+    const negZeroRow = { ...event(0, -0, -0), blockHash: hash(0) }
+    const negZeroSource = {
+      ...page([negZeroRow]),
+      anchorBlockNumber: -0,
+      anchorBlockHash: hash(0),
+      retentionFloorBlockNumber: -0,
+      retentionFloorBlockHash: hash(0),
+      next: nextCursor(negZeroRow, {
+        anchorBlockNumber: -0,
+        anchorBlockHash: hash(0),
+        blockNumber: -0,
+        transactionIndex: -0,
+        logIndex: -0,
+      }),
+    }
+    const negZeroResult = await requireHistory(direct(negZeroSource).actions)({
+      limit: 1,
+    })
+    expect(negZeroResult).toEqual(expectedPage(negZeroSource))
+    expect(negZeroResult.anchorBlockNumber).toBe(0n)
+    expect(negZeroResult.events[0].blockNumber).toBe(0n)
+    for (const holder of [negZeroResult.events[0], negZeroResult.next])
+      for (const key of ['transactionIndex', 'logIndex'])
+        expect(Object.is(holder[key], -0)).toBe(false)
   })
 
   it('projects fresh exact output fields/arrays without altering or aliasing server values', async () => {
@@ -748,6 +866,22 @@ describe('bounded dense events/topics/data', () => {
     )
     for (const value of [null, false, {}, new Array(1)])
       await badPage({ ...page(), events: value }, 'page')
+    const inheritedEvents = new Array(1)
+    Object.setPrototypeOf(
+      inheritedEvents,
+      Object.assign(Object.create(Array.prototype), { 0: event() }),
+    )
+    await badPage({ ...page(), events: inheritedEvents }, 'page')
+    let slotEvaluations = 0
+    const accessorEvents = [event()]
+    Object.defineProperty(accessorEvents, '0', {
+      get() {
+        slotEvaluations++
+        return event()
+      },
+    })
+    await badPage({ ...page(), events: accessorEvents }, 'page')
+    expect(slotEvaluations).toBe(0)
   })
 
   it('validates topic count/format and data byte bounds', async () => {
@@ -1087,7 +1221,79 @@ describe('index identity/order/range/filter and continuation contracts', () => {
   })
 })
 
-describe('source-index errors and no fallback', () => {
+describe('response ordered phase precedence, source-index errors and no fallback', () => {
+  it('preserves response dual-fault error-category precedence', async () => {
+    const missingPageField = page([{ ...event(), blockNumber: maxSafe + 1 }])
+    delete missingPageField.anchorBlockHash
+    const missingEventField = event()
+    delete missingEventField.kind
+    const cases: Array<{
+      source: unknown
+      category: Category
+      query?: RecordValue
+    }> = [
+      { source: missingPageField, category: 'page' },
+      {
+        source: {
+          ...page([missingEventField]),
+          anchorBlockNumber: maxSafe + 1,
+        },
+        category: 'event',
+      },
+      {
+        source: { ...page(), anchorBlockNumber: maxSafe + 1, next: {} },
+        category: 'continuation',
+        query: { limit: 1 },
+      },
+      {
+        source: {
+          ...page(),
+          next: nextCursor(event(), {
+            logIndex: u32Max + 1,
+            anchorBlockHash: hash(99),
+          }),
+        },
+        category: 'integer',
+        query: { limit: 1 },
+      },
+      {
+        source: {
+          ...page([{ ...event(), topics: [] }]),
+          anchorBlockNumber: maxSafe + 1,
+        },
+        category: 'event',
+      },
+      {
+        source: page([{ ...event(), logIndex: NaN, kind: 'unknown' }]),
+        category: 'integer',
+      },
+      {
+        source: {
+          ...page([{ ...event(), kind: 'unknown' }]),
+          retentionFloorBlockNumber: 11,
+          next: nextCursor(event(), { anchorBlockHash: hash(99) }),
+        },
+        category: 'event',
+        query: { limit: 1 },
+      },
+      {
+        source: {
+          ...page([event(), event()]),
+          next: nextCursor(event(), { anchorBlockHash: hash(99) }),
+        },
+        category: 'page',
+        query: { limit: 2, grantId: hash(99) },
+      },
+      {
+        source: { ...page(), next: nextCursor(event(), { logIndex: 1 }) },
+        category: 'identity',
+        query: { limit: 1, grantId: hash(99) },
+      },
+    ]
+    for (const { source, category, query } of cases)
+      await badPage(source, category, query)
+  })
+
   it.each([
     {
       name: 'unconfigured index',

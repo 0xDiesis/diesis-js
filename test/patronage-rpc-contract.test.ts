@@ -442,12 +442,14 @@ describe('strict grant response schema and quantities', () => {
     )
 
     for (const field of ['totalContributed', 'totalSpent'] as const) {
-      await validationRejection(
-        fixture({ ...row(), [field]: '0x01' }).actions.getGrant({
-          grantId: first,
-        }),
-        /^Invalid uint256 quantity$/,
-      )
+      for (const value of ['0x01', `0x1${'0'.repeat(64)}`]) {
+        await validationRejection(
+          fixture({ ...row(), [field]: value }).actions.getGrant({
+            grantId: first,
+          }),
+          /^Invalid uint256 quantity$/,
+        )
+      }
       await validationRejection(
         direct({ ...row(), [field]: 1n }).actions.getGrant({ grantId: first }),
         /^Invalid uint256 quantity$/,
@@ -627,17 +629,22 @@ describe('bounded batch grant read', () => {
 
   it('rejects a batch when the last row has malformed quantities, raw bigint, or a missing field', async () => {
     for (const field of quantityFields) {
-      const { actions, requests } = fixture([
-        row(first),
-        { ...row(second), [field]: '0x01' },
-      ])
-      await validationRejection(
-        requireBatch(actions)({ grantIds: [first, second] }),
-        /^Invalid uint256 quantity$/,
-      )
-      expect(requests).toEqual([
-        { method: 'diesis_getGrants', params: [{ grantIds: [first, second] }] },
-      ])
+      for (const value of ['0x01', '0xA', `0x1${'0'.repeat(64)}`, null]) {
+        const { actions, requests } = fixture([
+          row(first),
+          { ...row(second), [field]: value },
+        ])
+        await validationRejection(
+          requireBatch(actions)({ grantIds: [first, second] }),
+          /^Invalid uint256 quantity$/,
+        )
+        expect(requests).toEqual([
+          {
+            method: 'diesis_getGrants',
+            params: [{ grantIds: [first, second] }],
+          },
+        ])
+      }
     }
     const directRun = direct([row(first), { ...row(second), balance: 1n }])
     await validationRejection(

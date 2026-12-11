@@ -10,8 +10,18 @@ import zipfile
 
 spec=importlib.util.spec_from_file_location('qualifier',Path(__file__).parents[1]/'scripts/qualify-contract-inputs.py')
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+verifier_spec=importlib.util.spec_from_file_location('verifier',Path(__file__).parents[1]/'scripts/verify-contract-artifacts.py')
+verifier=importlib.util.module_from_spec(verifier_spec);verifier_spec.loader.exec_module(verifier)
 
 class QualifierTests(unittest.TestCase):
+    def test_exact_source_and_release_tuple(self):
+        self.assertEqual(module.REVISION,'8e014d827e170a7b45897621158ce8e1c8fdd46f')
+        self.assertEqual(module.GENERATOR_COMMIT,'fbf6f7468c952863f2318a450520ac0933cbd65d')
+        self.assertEqual(verifier.CONTRACTS_REVISION,module.REVISION)
+        self.assertEqual(verifier.GENERATOR_SOURCE,module.GENERATOR_COMMIT)
+        self.assertEqual(verifier.GENERATOR_INTEGRITY,module.SRI)
+        self.assertEqual(verifier.FORGEDS_SOURCE,module.FORGEDS_COMMIT)
+        self.assertEqual(set(verifier.FORGEDS_DIGESTS),set(module.FORGEDS_DIGESTS.values()))
     def test_zip_bytes_manifest_and_traversal(self):
         stream=io.BytesIO()
         with zipfile.ZipFile(stream,'w') as z:z.writestr('src/a.sol',b'exact\x00bytes')
@@ -40,6 +50,39 @@ class QualifierTests(unittest.TestCase):
         with patch.object(module.platform,'system',return_value='Windows'), patch.object(module,'download') as download:
             with self.assertRaises(ValueError):module.qualify(Path('/not/read'),Path('/not/write'))
             download.assert_not_called()
+
+
+class PackageManagerBoundaryTest(unittest.TestCase):
+    def test_installer_is_pinned_pnpm_and_npm_is_readonly_audit(self):
+        import ast
+        tree=ast.parse((Path(__file__).parents[1]/'scripts/qualify-contract-inputs.py').read_text())
+        commands=[]
+        for node in ast.walk(tree):
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='run' and node.args and isinstance(node.args[0],ast.List):
+                values=node.args[0].elts
+                if all(isinstance(v,ast.Constant) and isinstance(v.value,str) for v in values):commands.append([v.value for v in values])
+        self.assertIn(['pnpm','install','--ignore-scripts','--registry=https://registry.npmjs.org'],commands)
+        npm=[c for c in commands if c[0]=='npm']
+        self.assertEqual(npm,[['npm','audit','signatures','--json','--include-attestations','--registry=https://registry.npmjs.org']])
+
+    def test_qualify_invokes_pinned_pnpm_install_then_readonly_npm_audit(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            checkout=root/'contracts';checkout.mkdir()
+            (checkout/'soldeer.lock').write_text('dependencies = []\n')
+            work=root/'work'
+            solar_digest='15a613746dd30ca772664824d97feddb5c5163ec2380aa556a2d270eacedc5fc'
+            registry={'gitHead':module.GENERATOR_COMMIT,'dist':{'integrity':module.SRI,'tarball':'https://example.invalid/t.tgz'}}
+            run_results=[module.REVISION,'','forgeds ok','solar ok','',RuntimeError('stop after audit')]
+            with patch.object(module.platform,'system',return_value='Linux'), patch.object(module.platform,'machine',return_value='x86_64'), patch.object(module.os,'access',return_value=True), patch.dict(module.os.environ,{},clear=True), patch.object(module.Path,'home',return_value=root), patch.object(module,'download',return_value=b'archive'), patch.object(module,'json_download',return_value=registry), patch.object(module,'sha',return_value=solar_digest), patch.object(module,'verify_forgeds_archive'), patch.object(module,'validate_forgeds_version'), patch.object(module,'validate_compiler_version'), patch.object(module,'tar_files',return_value={'forgeds':b'f','solar':b's'}), patch.object(module,'run',side_effect=run_results) as run:
+                with self.assertRaisesRegex(RuntimeError,'stop after audit'):
+                    module.qualify(checkout,work)
+                self.assertEqual(run.call_args_list[-2].args[0],['pnpm','install','--ignore-scripts','--registry=https://registry.npmjs.org'])
+                self.assertEqual(run.call_args_list[-2].kwargs.get('cwd'),work/'npm-provenance')
+                self.assertEqual(run.call_args_list[-1].args[0],['npm','audit','signatures','--json','--include-attestations','--registry=https://registry.npmjs.org'])
+                self.assertEqual(run.call_args_list[-1].kwargs.get('cwd'),work/'npm-provenance')
+                self.assertTrue(run.call_args_list[-1].kwargs.get('stdout_only'))
 
 
 class VerifiedProvenanceBindingTest(unittest.TestCase):
@@ -115,19 +158,27 @@ class SourceBuildCommandTest(unittest.TestCase):
 
 
 class ForgedsPinTest(unittest.TestCase):
-    VERSION=f'{module.FORGEDS_VERSION}\nCommit SHA: {module.FORGEDS_COMMIT}\nBuild Timestamp: 2026-11-08T18:08:13.913946000Z (1794161293)\nBuild Profile: release\n'
-    def test_asset_lookup_rejects_unqualified_platform(self):
-        for platform_key, expected_digest in module.FORGEDS_DIGESTS.items():
-            asset, digest = module.forgeds_asset(platform_key)
-            self.assertIn(platform_key, asset)
-            self.assertEqual(digest, expected_digest)
+    COMMIT='4ca15fcba25aa61a1b436d28b428e30b459f3d56'
+    VERSION='forgeds Version: 1.9.1-dev\nCommit SHA: 4ca15fcba25aa61a1b436d28b428e30b459f3d56\nBuild Timestamp: 2026-11-08T18:08:13.913946000Z (1794161293)\nBuild Profile: release\n'
+    EXPECTED_ASSETS={
+        'darwin_arm64':('forgeds-4ca15fc_darwin_arm64.tar.gz','39c4b0fd5ab8cd7ee2b411a1e0a5ac8519a5566bdd25d50f90ae9bd47ab01f63'),
+        'linux_amd64':('forgeds-4ca15fc_linux_amd64.tar.gz','a1341d56a7fc743b4d87853596baaf0931a6e4348106def1a6994bc793c5b62f'),
+    }
+    def test_pins_exact_forgeds_platforms_and_rejects_unqualified_platform(self):
+        self.assertEqual(module.FORGEDS_COMMIT,self.COMMIT)
+        self.assertEqual(module.FORGEDS_VERSION,'forgeds Version: 1.9.1-dev')
+        self.assertFalse(hasattr(module,'FORGE_COMMIT'))
+        self.assertEqual(set(module.FORGEDS_DIGESTS),set(self.EXPECTED_ASSETS))
+        for platform_key, expected in self.EXPECTED_ASSETS.items():
+            self.assertEqual(module.forgeds_asset(platform_key), expected)
         with self.assertRaises(ValueError):module.forgeds_asset('win32_amd64')
     def test_version_requires_exact_forgeds_commit(self):
         module.validate_forgeds_version(self.VERSION)
         for text in [
-            self.VERSION.replace(module.FORGEDS_COMMIT,'0'*40),
-            self.VERSION.replace(module.FORGEDS_COMMIT,module.FORGEDS_COMMIT[:7]),
-            self.VERSION.replace(module.FORGEDS_VERSION,'forgeds Version: 0.0.0-wrong'),
+            'forge Version: 1.8.3-stable\nCommit SHA: cae51ad458f6abb64852b7709eb784352429825d\n',
+            'forgeds Version: 1.8.8-dev\nCommit SHA: bb92ff96b819bcea5ced55228d122ac725e9ffd9\n',
+            self.VERSION.replace(self.COMMIT,self.COMMIT[:7]),
+            self.VERSION.replace('1.9.1-dev','1.9.2-dev'),
             '',
         ]:
             with self.subTest(text=text), self.assertRaises(ValueError):module.validate_forgeds_version(text)
@@ -171,10 +222,13 @@ class SolarPlatformTests(unittest.TestCase):
                 module.qualify(Path(tmp), Path(tmp) / "unused-work")
 
     def test_solar_release_identity_rejects_wrong_commit(self):
-        valid = f"solar 0.3.0+commit.e7a91fc7\nSolc-Compatible Version: {module.COMPILER_VERSION}\nCommit SHA: {module.SOLAR_COMMIT}\n"
+        commit = "e7a91fc70f29dc8d0c236d56a2aa7706dc2555cf"
+        self.assertEqual(module.SOLAR_COMMIT, commit)
+        self.assertEqual(module.COMPILER_VERSION, "0.8.38+commit.e7a91fc7.solar.0.3.0")
+        valid = f"solar 0.3.0+commit.e7a91fc7\nSolc-Compatible Version: 0.8.38+commit.e7a91fc7.solar.0.3.0\nCommit SHA: {commit}\n"
         module.validate_compiler_version(valid)
         with self.assertRaises(ValueError):
-            module.validate_compiler_version(valid.replace(module.SOLAR_COMMIT, "0" * 40))
+            module.validate_compiler_version(valid.replace(commit, "0" * 40))
 
 
 if __name__ == "__main__":
