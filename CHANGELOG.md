@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `RuntimeCapabilities` drops `witnessPolicy`, `canonicalPass` and
+  `downgradeReason`, which nodes no longer return. Both pricing version lists are
+  always present.
 - `decodeSignedActionError` recognizes `native_order_expiry_required` (code `-32015`):
   native DAG orders must carry an expiry at most 600 seconds ahead. Submit
   good-till-cancelled orders through the EVM or V2 path.
