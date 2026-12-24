@@ -8,7 +8,7 @@ declare module 'circomlibjs' {
     F: PoseidonField
   }
 
-  export function buildPoseidon(): Promise<Poseidon>
+  export function buildPoseidon(curve: 'bn128' | 'bls12381'): Promise<Poseidon>
 }
 
 declare module 'snarkjs' {

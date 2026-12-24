@@ -8,7 +8,7 @@ import {
   type CanonicalPrivacyEventV1,
 } from '../../src/privacy/tree.js'
 
-const poseidon = await buildPoseidon()
+const poseidon = await buildPoseidon('bn128')
 const hash = (left: bigint, right: bigint): bigint =>
   poseidon.F.toObject(poseidon([left, right]))
 const blockHash = (byte: string): string => `0x${byte.repeat(32)}`

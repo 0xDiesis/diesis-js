@@ -6,11 +6,10 @@ allowBuilds:
 
 overrides:
   'jsonpath>underscore': 1.13.8
-  'ws@8': 8.21.3
+  'ws@8': 8.23.1
   'brace-expansion@2': 2.1.7
   'brace-expansion@4': 5.0.12
   'brace-expansion@5': 5.0.12
   'postcss@8': 8.5.28
   'nanoid@3': 3.3.19
   'source-map-js@1': 1.2.2
-  'minimatch@10': 11.0.5

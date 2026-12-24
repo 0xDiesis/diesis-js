@@ -8,7 +8,7 @@ import {
   type PrivacyNetworkContextV1,
 } from '../../src/privacy/witness.js'
 
-const poseidon = await buildPoseidon()
+const poseidon = await buildPoseidon('bn128')
 const hash = (inputs: readonly bigint[]): bigint =>
   poseidon.F.toObject(poseidon(inputs))
 const network: PrivacyNetworkContextV1 = {

@@ -16,7 +16,7 @@ const runRealProofs = process.env.DIESIS_RUN_REAL_PROOFS === '1'
 describe.runIf(runRealProofs)('real local privacy proofs', () => {
   it('generates and locally verifies the canonical Transfer V1 proof', async () => {
     const circuitsRoot = await resolveContractsCircuitsRoot(import.meta.url)
-    const poseidon = await buildPoseidon()
+    const poseidon = await buildPoseidon('bn128')
     const hash = (inputs: readonly bigint[]): bigint =>
       poseidon.F.toObject(poseidon(inputs))
 
