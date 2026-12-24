@@ -30,7 +30,7 @@ try {
     JSON.stringify({
       private: true,
       type: 'module',
-      packageManager: 'pnpm@12.6.0',
+      packageManager: 'pnpm@12.10.0',
       dependencies: {
         '@diesis/sdk': `file:${tarball}`,
         viem: '2.55.10',
