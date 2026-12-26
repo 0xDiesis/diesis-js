@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { DiesisBaseRegistrarAbi } from '../../generated/viem/DiesisBaseRegistrar.abi.js';
 
 export interface DiesisBaseRegistrarContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): DiesisBaseRegistrarContract;
+  attach(addressOrName: string): DiesisBaseRegistrarContract;
   DEFAULT_YEAR_PRICE(overrides?: CallOverrides): Promise<BigNumber>;
   DS_NODE(overrides?: CallOverrides): Promise<string>;
   FOUR_CHAR_YEAR_PRICE(overrides?: CallOverrides): Promise<BigNumber>;

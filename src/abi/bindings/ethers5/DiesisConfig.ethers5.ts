@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { DiesisConfigAbi } from '../../generated/viem/DiesisConfig.abi.js';
 
 export interface DiesisConfigContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): DiesisConfigContract;
+  attach(addressOrName: string): DiesisConfigContract;
   CUT_RATE_UPPER(overrides?: CallOverrides): Promise<BigNumber>;
   DEFAULT_DELEGATION_FANOUT_LIMIT(overrides?: CallOverrides): Promise<BigNumber>;
   DEFAULT_EXIT_DELAY_CHECKPOINTS(overrides?: CallOverrides): Promise<BigNumber>;

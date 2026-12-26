@@ -49,12 +49,12 @@ export async function codegenInputs() {
     .digest('hex')
   if (
     proof.generator?.binarySha256 !== binarySha256 ||
-    proof.generator?.version !== 'abi-typegen 0.9.3' ||
-    proof.generator?.sourceCommit !== 'fbf6f7468c952863f2318a450520ac0933cbd65d'
+    proof.generator?.version !== 'abi-typegen 0.10.0' ||
+    proof.generator?.sourceCommit !== '152e26da00f5f850deb5ff66e36c9de70a9f2b2b'
   )
     throw new Error('Generator provenance mismatch')
   const { stdout } = await exec(typegen, ['--version'])
-  if (!/^abi-typegen 0\.9\.3\s*$/.test(stdout))
-    throw new Error(`Exact abi-typegen 0.9.3 required: ${stdout.trim()}`)
+  if (!/^abi-typegen 0\.10\.0\s*$/.test(stdout))
+    throw new Error(`Exact abi-typegen 0.10.0 required: ${stdout.trim()}`)
   return { artifacts, typegen }
 }

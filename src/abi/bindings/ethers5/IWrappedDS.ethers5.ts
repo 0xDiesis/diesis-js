@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IWrappedDSAbi } from '../../generated/viem/IWrappedDS.abi.js';
 
 export interface IWrappedDSContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IWrappedDSContract;
+  attach(addressOrName: string): IWrappedDSContract;
   allowance(owner: string, spender: string, overrides?: CallOverrides): Promise<BigNumber>;
   approve(spender: string, amount: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   balanceOf(account: string, overrides?: CallOverrides): Promise<BigNumber>;

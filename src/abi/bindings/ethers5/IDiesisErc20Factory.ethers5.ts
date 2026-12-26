@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisErc20FactoryAbi } from '../../generated/viem/IDiesisErc20Factory.abi.js';
 
 export interface IDiesisErc20FactoryContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisErc20FactoryContract;
+  attach(addressOrName: string): IDiesisErc20FactoryContract;
   deploy(params: { symbol: BytesLike; name: string; initialSupply: BigNumberish; deployer: string }, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   executeTemplateUpdate(overrides?: Overrides): Promise<ethers.ContractTransaction>;
   predictAddress(deployer: string, symbol: BytesLike, overrides?: CallOverrides): Promise<string>;

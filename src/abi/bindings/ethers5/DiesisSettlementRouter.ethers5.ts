@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { DiesisSettlementRouterAbi } from '../../generated/viem/DiesisSettlementRouter.abi.js';
 
 export interface DiesisSettlementRouterContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): DiesisSettlementRouterContract;
+  attach(addressOrName: string): DiesisSettlementRouterContract;
   deposit(token: string, amount: BigNumberish, beneficiary: string, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   owner(overrides?: CallOverrides): Promise<string>;
   renounceOwnership(overrides?: Overrides): Promise<ethers.ContractTransaction>;

@@ -20,12 +20,12 @@ import zipfile
 
 
 CONTRACTS_REVISION = '8e014d827e170a7b45897621158ce8e1c8fdd46f'
-GENERATOR_SOURCE = 'fbf6f7468c952863f2318a450520ac0933cbd65d'
-GENERATOR_INTEGRITY = 'sha512-65WfWmjtwff3cP031oVM1ARmyFmeCuLvTPOjHzUccVYA+4nmbym5BzARO8oLkvhTQIwsXVDJlx1CZuOItdUHkg=='
+GENERATOR_SOURCE = '152e26da00f5f850deb5ff66e36c9de70a9f2b2b'
+GENERATOR_INTEGRITY = 'sha512-WJlSkF3gVdOua6zyN9uJEFBxY37cwe6YXU0Au/+t5wC6poK5i/ZV3w1oTgwyf0M+C2DEBbUyOIDsEU827+GOQQ=='
 # From checksums.json in the SRI-pinned, provenance-verified npm package.
 GENERATOR_ARCHIVES = {
-    'aarch64-apple-darwin': 'eadb57b6629980470ed7f7be0605df242eae2f12b8988fd9c4acf2fb7ce15860',
-    'x86_64-unknown-linux-gnu': 'ac05b8edc9516c115711315e6cfd87dc854f33de2fced09aa8001d482e145802',
+    'aarch64-apple-darwin': '02ec78bbdbe554dac17c5101fbcf14d95cc4fc642f1a1b208487ae747f341bcb',
+    'x86_64-unknown-linux-gnu': '2255ab359243fa5dc63a249769db8506aa647ee96217f241442451983ade2c97',
 }
 FORGEDS_SOURCE = '4ca15fcba25aa61a1b436d28b428e30b459f3d56'
 # Archive and executable pins from the contracts repository's setup action.
@@ -68,7 +68,7 @@ def regular(path):
 
 def verify_generator(generator):
     require(generator['sourceCommit'] == GENERATOR_SOURCE, 'generator source mismatch')
-    require(generator['version'] == 'abi-typegen 0.9.3', 'generator version mismatch')
+    require(generator['version'] == 'abi-typegen 0.10.0', 'generator version mismatch')
     require(generator['packageIntegrity'] == GENERATOR_INTEGRITY, 'generator package integrity mismatch')
     archive = regular(generator['archivePath'])
     pinned = GENERATOR_ARCHIVES.get(generator['target'])

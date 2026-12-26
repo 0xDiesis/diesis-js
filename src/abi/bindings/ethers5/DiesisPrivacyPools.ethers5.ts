@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { DiesisPrivacyPoolsAbi } from '../../generated/viem/DiesisPrivacyPools.abi.js';
 
 export interface DiesisPrivacyPoolsContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): DiesisPrivacyPoolsContract;
+  attach(addressOrName: string): DiesisPrivacyPoolsContract;
   acceptOwnership(overrides?: Overrides): Promise<ethers.ContractTransaction>;
   artifactClass(overrides?: CallOverrides): Promise<string>;
   associationVerifier(overrides?: CallOverrides): Promise<string>;

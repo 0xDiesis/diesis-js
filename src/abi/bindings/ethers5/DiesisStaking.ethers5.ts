@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { DiesisStakingAbi } from '../../generated/viem/DiesisStaking.abi.js';
 
 export interface DiesisStakingContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): DiesisStakingContract;
+  attach(addressOrName: string): DiesisStakingContract;
   DIESIS_POSITION(overrides?: CallOverrides): Promise<string>;
   EPOCH_AUTHORITY(overrides?: CallOverrides): Promise<string>;
   MAX_REGISTERED_VALIDATORS(overrides?: CallOverrides): Promise<BigNumber>;
@@ -175,9 +177,14 @@ export function connectDiesisStaking(
   signerOrProvider: ethers.Signer | ethers.providers.Provider,
 ): DiesisStakingContract {
   const contract = new ethers.Contract(address, DiesisStakingAbi, signerOrProvider);
-  Object.assign(contract, {
-    safeTransferFromAddressAddressUint256: contract["safeTransferFrom(address,address,uint256)"],
-    safeTransferFromAddressAddressUint256Bytes: contract["safeTransferFrom(address,address,uint256,bytes)"],
-  });
-  return contract as unknown as DiesisStakingContract;
+  const attachAliases = (contract: ethers.Contract): DiesisStakingContract => {
+    Object.assign(contract, {
+      safeTransferFromAddressAddressUint256: contract["safeTransferFrom(address,address,uint256)"],
+      safeTransferFromAddressAddressUint256Bytes: contract["safeTransferFrom(address,address,uint256,bytes)"],
+      connect: (next: ethers.Signer | ethers.providers.Provider | string) => attachAliases(ethers.Contract.prototype.connect.call(contract, next)),
+      attach: (next: string) => attachAliases(ethers.Contract.prototype.attach.call(contract, next)),
+    });
+    return contract as unknown as DiesisStakingContract;
+  };
+  return attachAliases(contract);
 }

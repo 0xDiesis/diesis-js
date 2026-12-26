@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisSpotBookAbi } from '../../generated/viem/IDiesisSpotBook.abi.js';
 
 export interface IDiesisSpotBookContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisSpotBookContract;
+  attach(addressOrName: string): IDiesisSpotBookContract;
   amendOrder(orderId: BytesLike, newPrice: BigNumberish, newAmount: BigNumberish, newFlags: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   cancelOrder(orderId: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   executeSpotFill(orderId: BytesLike, fillPrice: BigNumberish, fillQty: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;

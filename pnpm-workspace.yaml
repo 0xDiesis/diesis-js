@@ -4,9 +4,6 @@ allowBuilds:
   blake-hash: false
   '@0xdoublesharp/abi-typegen': false
 
-minimumReleaseAgeExclude:
-  - '@0xdoublesharp/abi-typegen@0.9.3'
-
 overrides:
   'jsonpath>underscore': 1.13.8
   'ws@8': 8.21.3

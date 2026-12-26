@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IValidatorShareAbi } from '../../generated/viem/IValidatorShare.abi.js';
 
 export interface IValidatorShareContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IValidatorShareContract;
+  attach(addressOrName: string): IValidatorShareContract;
   DIESIS_POSITION(overrides?: CallOverrides): Promise<string>;
   MAX_LOTS_PER_REDEMPTION(overrides?: CallOverrides): Promise<BigNumber>;
   MIN_BACKING_LOT(overrides?: CallOverrides): Promise<BigNumber>;

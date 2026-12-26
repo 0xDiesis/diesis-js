@@ -16,7 +16,7 @@ verifier=importlib.util.module_from_spec(verifier_spec);verifier_spec.loader.exe
 class QualifierTests(unittest.TestCase):
     def test_exact_source_and_release_tuple(self):
         self.assertEqual(module.REVISION,'8e014d827e170a7b45897621158ce8e1c8fdd46f')
-        self.assertEqual(module.GENERATOR_COMMIT,'fbf6f7468c952863f2318a450520ac0933cbd65d')
+        self.assertEqual(module.GENERATOR_COMMIT,'152e26da00f5f850deb5ff66e36c9de70a9f2b2b')
         self.assertEqual(verifier.CONTRACTS_REVISION,module.REVISION)
         self.assertEqual(verifier.GENERATOR_SOURCE,module.GENERATOR_COMMIT)
         self.assertEqual(verifier.GENERATOR_INTEGRITY,module.SRI)
@@ -91,13 +91,13 @@ class VerifiedProvenanceBindingTest(unittest.TestCase):
     def receipt(self):
         predicate_type = 'https://slsa.dev/provenance/v1'
         repository = 'https://github.com/0xdoublesharp/abi-typegen'
-        ref = 'refs/tags/v0.9.3'
+        ref = 'refs/tags/v0.10.0'
         statement = {
             '_type': 'https://in-toto.io/Statement/v1',
             'predicateType': predicate_type,
             'subject': [{
-                'name': 'pkg:npm/%400xdoublesharp/abi-typegen@0.9.3',
-                'digest': {'sha512': 'eb959f5a68edc1f7f770fd37d6854cd40466c8599e0ae2ef4cf3a31f351c715600fb89e66f29b90730113bca0b92f853408c2c5d50c9971d4266e388b5d50792'},
+                'name': 'pkg:npm/%400xdoublesharp/abi-typegen@0.10.0',
+                'digest': {'sha512': '589952905de055d3ae6bacf237db89105071637edcc1ee985d4d00bbffade700baa682b98bf655df0d684e0c327f433e0b60c405b5323880ec114f36efe18e41'},
             }],
             'predicate': {'buildDefinition': {
                 'buildType': 'https://slsa-framework.github.io/github-actions-buildtypes/workflow/v1',
@@ -108,13 +108,13 @@ class VerifiedProvenanceBindingTest(unittest.TestCase):
                 }},
                 'resolvedDependencies': [{
                     'uri': f'git+{repository}@{ref}',
-                    'digest': {'gitCommit': 'fbf6f7468c952863f2318a450520ac0933cbd65d'},
+                    'digest': {'gitCommit': '152e26da00f5f850deb5ff66e36c9de70a9f2b2b'},
                 }],
             }},
         }
         return {'verified': [{
             'name': '@0xdoublesharp/abi-typegen',
-            'version': '0.9.3',
+            'version': '0.10.0',
             'attestationBundles': [
                 {'predicateType': 'https://github.com/npm/attestation/tree/main/specs/publish/v0.1'},
                 {'predicateType': predicate_type, 'bundle': {'dsseEnvelope': {
@@ -138,7 +138,7 @@ class VerifiedProvenanceBindingTest(unittest.TestCase):
             definition=statement['predicate']['buildDefinition']
             if mutation=='digest':statement['subject'][0]['digest']['sha512']='0'*128
             elif mutation=='commit':definition['resolvedDependencies'][0]['digest']['gitCommit']='0'*40
-            elif mutation=='subject':statement['subject'][0]['name']='pkg:npm/other@0.9.3'
+            elif mutation=='subject':statement['subject'][0]['name']='pkg:npm/other@0.10.0'
             elif mutation=='repo':definition['externalParameters']['workflow']['repository']='https://github.com/other/repo'
             elif mutation=='ref':definition['externalParameters']['workflow']['ref']='refs/heads/main'
             elif mutation=='path':definition['externalParameters']['workflow']['path']='.github/workflows/other.yml'

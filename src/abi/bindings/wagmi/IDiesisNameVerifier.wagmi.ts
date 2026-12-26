@@ -3,6 +3,8 @@ import { IDiesisNameVerifierAbi } from '../../generated/viem/IDiesisNameVerifier
 import { useReadContract, useWriteContract, type UseWriteContractReturnType, useWatchContractEvent } from 'wagmi';
 import type { Address } from 'viem';
 
+const contractErrors = [IDiesisNameVerifierAbi[17], IDiesisNameVerifierAbi[18], IDiesisNameVerifierAbi[19], IDiesisNameVerifierAbi[20]] as const;
+
 // ── Read hooks ─────────────────────────────────────────────────────────
 
 export function useIDiesisNameVerifierAttestationDigest(address: Address, args: { attestation: { node: `0x${string}`; attestationType: `0x${string}`; issuer: `0x${string}`; subjectHash: `0x${string}`; evidenceHash: `0x${string}`; issuedAt: bigint; validUntil: bigint; extraData: `0x${string}` } }) {
@@ -23,20 +25,24 @@ export function useIDiesisNameVerifierAttestationHash(address: Address, args: { 
   });
 }
 
+const _useIDiesisNameVerifierAttestationsBytes32Bytes32Abi = [IDiesisNameVerifierAbi[4], ...contractErrors] as const;
 export function useIDiesisNameVerifierAttestationsBytes32Bytes32(address: Address, args: { node: `0x${string}`, attestationType: `0x${string}` }) {
   return useReadContract({
     address,
-    abi: IDiesisNameVerifierAbi,
+    abi: _useIDiesisNameVerifierAttestationsBytes32Bytes32Abi,
     functionName: 'attestations',
+    scopeKey: 'attestations(bytes32,bytes32)',
     args: [args.node, args.attestationType],
   });
 }
 
+const _useIDiesisNameVerifierAttestationsBytes32Abi = [IDiesisNameVerifierAbi[3], ...contractErrors] as const;
 export function useIDiesisNameVerifierAttestationsBytes32(address: Address, args: { attestationId: `0x${string}` }) {
   return useReadContract({
     address,
-    abi: IDiesisNameVerifierAbi,
+    abi: _useIDiesisNameVerifierAttestationsBytes32Abi,
     functionName: 'attestations',
+    scopeKey: 'attestations(bytes32)',
     args: [args.attestationId],
   });
 }

@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { DiesisPatronAbi } from '../../generated/viem/DiesisPatron.abi.js';
 
 export interface DiesisPatronContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): DiesisPatronContract;
+  attach(addressOrName: string): DiesisPatronContract;
   accrueSettledBurnV2(blockNumber: BigNumberish, totalActualFee: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   accruedBurn(overrides?: CallOverrides): Promise<BigNumber>;
   assignAccountGrant(account: string, grantId: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;

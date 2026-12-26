@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { DiesisPublicResolverAbi } from '../../generated/viem/DiesisPublicResolver.abi.js';
 
 export interface DiesisPublicResolverContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): DiesisPublicResolverContract;
+  attach(addressOrName: string): DiesisPublicResolverContract;
   DIESIS_EVM_COIN_TYPE(overrides?: CallOverrides): Promise<BigNumber>;
   MAX_AGENT_RECORD_BYTES(overrides?: CallOverrides): Promise<BigNumber>;
   MAX_CONTENTHASH_BYTES(overrides?: CallOverrides): Promise<BigNumber>;
@@ -58,11 +60,16 @@ export function connectDiesisPublicResolver(
   signerOrProvider: ethers.Signer | ethers.providers.Provider,
 ): DiesisPublicResolverContract {
   const contract = new ethers.Contract(address, DiesisPublicResolverAbi, signerOrProvider);
-  Object.assign(contract, {
-    addrBytes32: contract["addr(bytes32)"],
-    addrBytes32Uint256: contract["addr(bytes32,uint256)"],
-    setAddrBytes32Uint256Bytes: contract["setAddr(bytes32,uint256,bytes)"],
-    setAddrBytes32Address: contract["setAddr(bytes32,address)"],
-  });
-  return contract as unknown as DiesisPublicResolverContract;
+  const attachAliases = (contract: ethers.Contract): DiesisPublicResolverContract => {
+    Object.assign(contract, {
+      addrBytes32: contract["addr(bytes32)"],
+      addrBytes32Uint256: contract["addr(bytes32,uint256)"],
+      setAddrBytes32Uint256Bytes: contract["setAddr(bytes32,uint256,bytes)"],
+      setAddrBytes32Address: contract["setAddr(bytes32,address)"],
+      connect: (next: ethers.Signer | ethers.providers.Provider | string) => attachAliases(ethers.Contract.prototype.connect.call(contract, next)),
+      attach: (next: string) => attachAliases(ethers.Contract.prototype.attach.call(contract, next)),
+    });
+    return contract as unknown as DiesisPublicResolverContract;
+  };
+  return attachAliases(contract);
 }

@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisOperatorBondAbi } from '../../generated/viem/IDiesisOperatorBond.abi.js';
 
 export interface IDiesisOperatorBondContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisOperatorBondContract;
+  attach(addressOrName: string): IDiesisOperatorBondContract;
   finalizeRelease(marketId: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   getBond(marketId: BytesLike, overrides?: CallOverrides): Promise<[string, string, BigNumber, BigNumber] & { operator: string; marketId: string; bondDs: BigNumber; releaseUnlockBlock: BigNumber }>;
   postBond(marketId: BytesLike, overrides?: PayableOverrides): Promise<ethers.ContractTransaction>;

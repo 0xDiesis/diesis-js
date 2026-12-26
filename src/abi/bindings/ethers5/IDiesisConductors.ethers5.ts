@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisConductorsAbi } from '../../generated/viem/IDiesisConductors.abi.js';
 
 export interface IDiesisConductorsContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisConductorsContract;
+  attach(addressOrName: string): IDiesisConductorsContract;
   finalizeDecrease(overrides?: Overrides): Promise<ethers.ContractTransaction>;
   getConductor(conductor: string, overrides?: CallOverrides): Promise<[string, BigNumber, number, BigNumber, BigNumber, BigNumber, BigNumber, BigNumber] & { conductor: string; bond: BigNumber; tier: number; totalEarned: BigNumber; todayEarned: BigNumber; todayCapacityRemainingDs: BigNumber; bondAvailableAfterBlock: BigNumber; pendingRefund: BigNumber }>;
   registerOrTopup(overrides?: PayableOverrides): Promise<ethers.ContractTransaction>;

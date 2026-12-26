@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisMarketsAbi } from '../../generated/viem/IDiesisMarkets.abi.js';
 
 export interface IDiesisMarketsContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisMarketsContract;
+  attach(addressOrName: string): IDiesisMarketsContract;
   checkCircuitBreaker(marketId: BytesLike, currentPrice: BigNumberish, referencePrice: BigNumberish, thresholdBps: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   createSpotMarket(baseToken: string, quoteToken: string, tickSize: BigNumberish, lotSize: BigNumberish, bond: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   createSpotMarketV1(baseToken: string, quoteToken: string, tickSize: BigNumberish, lotSize: BigNumberish, priceDenominator: BigNumberish, bond: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;

@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisPerpsBookAbi } from '../../generated/viem/IDiesisPerpsBook.abi.js';
 
 export interface IDiesisPerpsBookContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisPerpsBookContract;
+  attach(addressOrName: string): IDiesisPerpsBookContract;
   adjustIsolatedMargin(marketId: BytesLike, marginDelta: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   amendPerpOrderV1(orderId: BytesLike, price: BigNumberish, amount: BigNumberish, expiry: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   applyPerpFundingV1(marketId: BytesLike, fundingRateBps: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;

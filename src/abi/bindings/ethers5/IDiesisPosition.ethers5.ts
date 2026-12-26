@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisPositionAbi } from '../../generated/viem/IDiesisPosition.abi.js';
 
 export interface IDiesisPositionContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisPositionContract;
+  attach(addressOrName: string): IDiesisPositionContract;
   approve(to: string, tokenId: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   balanceOf(owner: string, overrides?: CallOverrides): Promise<BigNumber>;
   claimRewards(tokenId: BigNumberish, recipient: string, overrides?: Overrides): Promise<ethers.ContractTransaction>;
@@ -78,9 +80,14 @@ export function connectIDiesisPosition(
   signerOrProvider: ethers.Signer | ethers.providers.Provider,
 ): IDiesisPositionContract {
   const contract = new ethers.Contract(address, IDiesisPositionAbi, signerOrProvider);
-  Object.assign(contract, {
-    safeTransferFromAddressAddressUint256: contract["safeTransferFrom(address,address,uint256)"],
-    safeTransferFromAddressAddressUint256Bytes: contract["safeTransferFrom(address,address,uint256,bytes)"],
-  });
-  return contract as unknown as IDiesisPositionContract;
+  const attachAliases = (contract: ethers.Contract): IDiesisPositionContract => {
+    Object.assign(contract, {
+      safeTransferFromAddressAddressUint256: contract["safeTransferFrom(address,address,uint256)"],
+      safeTransferFromAddressAddressUint256Bytes: contract["safeTransferFrom(address,address,uint256,bytes)"],
+      connect: (next: ethers.Signer | ethers.providers.Provider | string) => attachAliases(ethers.Contract.prototype.connect.call(contract, next)),
+      attach: (next: string) => attachAliases(ethers.Contract.prototype.attach.call(contract, next)),
+    });
+    return contract as unknown as IDiesisPositionContract;
+  };
+  return attachAliases(contract);
 }

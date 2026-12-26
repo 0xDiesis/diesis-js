@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisBundleEscrowAbi } from '../../generated/viem/IDiesisBundleEscrow.abi.js';
 
 export interface IDiesisBundleEscrowContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisBundleEscrowContract;
+  attach(addressOrName: string): IDiesisBundleEscrowContract;
   cancelBundle(payer: string, planHash: BytesLike, escrowNonce: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   claimable(account: string, overrides?: CallOverrides): Promise<BigNumber>;
   finalizeBundle(payer: string, planHash: BytesLike, escrowNonce: BigNumberish, skippedGas: BigNumberish, beneficiary: string, overrides?: Overrides): Promise<ethers.ContractTransaction>;

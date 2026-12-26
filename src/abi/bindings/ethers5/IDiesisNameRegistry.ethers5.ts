@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisNameRegistryAbi } from '../../generated/viem/IDiesisNameRegistry.abi.js';
 
 export interface IDiesisNameRegistryContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisNameRegistryContract;
+  attach(addressOrName: string): IDiesisNameRegistryContract;
   controllers(controller: string, overrides?: CallOverrides): Promise<boolean>;
   expiry(node: BytesLike, overrides?: CallOverrides): Promise<BigNumber>;
   isApprovedForAll(owner_: string, operator: string, overrides?: CallOverrides): Promise<boolean>;

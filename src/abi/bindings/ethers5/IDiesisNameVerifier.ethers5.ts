@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisNameVerifierAbi } from '../../generated/viem/IDiesisNameVerifier.abi.js';
 
 export interface IDiesisNameVerifierContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisNameVerifierContract;
+  attach(addressOrName: string): IDiesisNameVerifierContract;
   attest(node: BytesLike, subject: string, kind: BytesLike, digest: BytesLike, expiresAt: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   attestationDigest(attestation: { node: BytesLike; attestationType: BytesLike; issuer: string; subjectHash: BytesLike; evidenceHash: BytesLike; issuedAt: BigNumberish; validUntil: BigNumberish; extraData: BytesLike }, overrides?: CallOverrides): Promise<string>;
   attestationHash(attestation: { node: BytesLike; attestationType: BytesLike; issuer: string; subjectHash: BytesLike; evidenceHash: BytesLike; issuedAt: BigNumberish; validUntil: BigNumberish; extraData: BytesLike }, overrides?: CallOverrides): Promise<string>;
@@ -29,9 +31,14 @@ export function connectIDiesisNameVerifier(
   signerOrProvider: ethers.Signer | ethers.providers.Provider,
 ): IDiesisNameVerifierContract {
   const contract = new ethers.Contract(address, IDiesisNameVerifierAbi, signerOrProvider);
-  Object.assign(contract, {
-    attestationsBytes32Bytes32: contract["attestations(bytes32,bytes32)"],
-    attestationsBytes32: contract["attestations(bytes32)"],
-  });
-  return contract as unknown as IDiesisNameVerifierContract;
+  const attachAliases = (contract: ethers.Contract): IDiesisNameVerifierContract => {
+    Object.assign(contract, {
+      attestationsBytes32Bytes32: contract["attestations(bytes32,bytes32)"],
+      attestationsBytes32: contract["attestations(bytes32)"],
+      connect: (next: ethers.Signer | ethers.providers.Provider | string) => attachAliases(ethers.Contract.prototype.connect.call(contract, next)),
+      attach: (next: string) => attachAliases(ethers.Contract.prototype.attach.call(contract, next)),
+    });
+    return contract as unknown as IDiesisNameVerifierContract;
+  };
+  return attachAliases(contract);
 }

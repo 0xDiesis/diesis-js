@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisPerpDeployAbi } from '../../generated/viem/IDiesisPerpDeploy.abi.js';
 
 export interface IDiesisPerpDeployContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisPerpDeployContract;
+  attach(addressOrName: string): IDiesisPerpDeployContract;
   applyPerpAbandonmentV1(marketId: BytesLike, parentHash: BytesLike, blockNumber: BigNumberish, policyEpoch: BigNumberish, policyHash: BytesLike, windowStart: BigNumberish, windowEnd: BigNumberish, filledVolume: BigNumberish, operatorFees: BigNumberish, lastMetadataUpdate: BigNumberish, inputHash: BytesLike, committeeEpoch: BigNumberish, committeeIdentity: BytesLike, quorumPower: BigNumberish, attestingPower: BigNumberish, voterCount: BigNumberish, evidenceHash: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   applySlash(marketId: BytesLike, reason: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   deployPerp(slotId: BytesLike, marketId: BytesLike, sourceList: BytesLike, metadata: BytesLike, signatures: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;

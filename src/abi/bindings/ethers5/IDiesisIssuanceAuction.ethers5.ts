@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisIssuanceAuctionAbi } from '../../generated/viem/IDiesisIssuanceAuction.abi.js';
 
 export interface IDiesisIssuanceAuctionContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisIssuanceAuctionContract;
+  attach(addressOrName: string): IDiesisIssuanceAuctionContract;
   bidPerpListingV1(registration: { marketId: BytesLike; baseAsset: string; quoteAsset: string; evidenceHash: BytesLike }, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   bidPerpListingV2(registration: { marketId: BytesLike; baseAsset: string; quoteAsset: string; evidenceHash: BytesLike; pricingVersion: BigNumberish; priceDenominator: BigNumberish }, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   currentPerpListingPriceV1(overrides?: CallOverrides): Promise<BigNumber>;

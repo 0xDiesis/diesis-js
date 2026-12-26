@@ -3,6 +3,8 @@ import { DiesisPublicResolverAbi } from '../../generated/viem/DiesisPublicResolv
 import { useReadContract, useWriteContract, type UseWriteContractReturnType, useWatchContractEvent } from 'wagmi';
 import type { Address } from 'viem';
 
+const contractErrors = [DiesisPublicResolverAbi[47], DiesisPublicResolverAbi[48], DiesisPublicResolverAbi[49], DiesisPublicResolverAbi[50], DiesisPublicResolverAbi[51], DiesisPublicResolverAbi[52]] as const;
+
 // ── Read hooks ─────────────────────────────────────────────────────────
 
 export function useDiesisPublicResolverDiesisEvmCoinType(address: Address) {
@@ -77,20 +79,24 @@ export function useDiesisPublicResolverRouteKindPayment(address: Address) {
   });
 }
 
+const _useDiesisPublicResolverAddrBytes32Abi = [DiesisPublicResolverAbi[10], ...contractErrors] as const;
 export function useDiesisPublicResolverAddrBytes32(address: Address, args: { node: `0x${string}` }) {
   return useReadContract({
     address,
-    abi: DiesisPublicResolverAbi,
+    abi: _useDiesisPublicResolverAddrBytes32Abi,
     functionName: 'addr',
+    scopeKey: 'addr(bytes32)',
     args: [args.node],
   });
 }
 
+const _useDiesisPublicResolverAddrBytes32Uint256Abi = [DiesisPublicResolverAbi[11], ...contractErrors] as const;
 export function useDiesisPublicResolverAddrBytes32Uint256(address: Address, args: { node: `0x${string}`, coinType: bigint }) {
   return useReadContract({
     address,
-    abi: DiesisPublicResolverAbi,
+    abi: _useDiesisPublicResolverAddrBytes32Uint256Abi,
     functionName: 'addr',
+    scopeKey: 'addr(bytes32,uint256)',
     args: [args.node, args.coinType],
   });
 }
@@ -202,6 +208,7 @@ export function useDiesisPublicResolverRenounceOwnership(
   };
 }
 
+const _useDiesisPublicResolverSetAddrBytes32Uint256BytesAbi = [DiesisPublicResolverAbi[21], ...contractErrors] as const;
 export function useDiesisPublicResolverSetAddrBytes32Uint256Bytes(
   address: Address,
 ): Omit<UseWriteContractReturnType, 'writeContract'> & {
@@ -213,13 +220,14 @@ export function useDiesisPublicResolverSetAddrBytes32Uint256Bytes(
     write: (args: { node: `0x${string}`, coinType: bigint, value: `0x${string}` }) =>
       writeContract({
         address,
-        abi: DiesisPublicResolverAbi,
+        abi: _useDiesisPublicResolverSetAddrBytes32Uint256BytesAbi,
         functionName: 'setAddr',
         args: [args.node, args.coinType, args.value],
       }),
   };
 }
 
+const _useDiesisPublicResolverSetAddrBytes32AddressAbi = [DiesisPublicResolverAbi[20], ...contractErrors] as const;
 export function useDiesisPublicResolverSetAddrBytes32Address(
   address: Address,
 ): Omit<UseWriteContractReturnType, 'writeContract'> & {
@@ -231,7 +239,7 @@ export function useDiesisPublicResolverSetAddrBytes32Address(
     write: (args: { node: `0x${string}`, value: `0x${string}` }) =>
       writeContract({
         address,
-        abi: DiesisPublicResolverAbi,
+        abi: _useDiesisPublicResolverSetAddrBytes32AddressAbi,
         functionName: 'setAddr',
         args: [args.node, args.value],
       }),

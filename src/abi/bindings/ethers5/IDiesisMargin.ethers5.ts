@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisMarginAbi } from '../../generated/viem/IDiesisMargin.abi.js';
 
 export interface IDiesisMarginContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisMarginContract;
+  attach(addressOrName: string): IDiesisMarginContract;
   resolvePerpProtectionV1(marketId: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   filters: {
     AutoDeleverage(marketId?: BytesLike | null, deleveraged?: string | null, counterparty?: string | null): ethers.EventFilter;

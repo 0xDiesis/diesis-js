@@ -3,6 +3,8 @@ import { IDiesisPositionAbi } from '../../generated/viem/IDiesisPosition.abi.js'
 import { useReadContract, useWriteContract, type UseWriteContractReturnType, useWatchContractEvent } from 'wagmi';
 import type { Address } from 'viem';
 
+const contractErrors = [IDiesisPositionAbi[66], IDiesisPositionAbi[67], IDiesisPositionAbi[68], IDiesisPositionAbi[69], IDiesisPositionAbi[70], IDiesisPositionAbi[71], IDiesisPositionAbi[72], IDiesisPositionAbi[73], IDiesisPositionAbi[74], IDiesisPositionAbi[75], IDiesisPositionAbi[76], IDiesisPositionAbi[77], IDiesisPositionAbi[78], IDiesisPositionAbi[79], IDiesisPositionAbi[80], IDiesisPositionAbi[81], IDiesisPositionAbi[82], IDiesisPositionAbi[83], IDiesisPositionAbi[84], IDiesisPositionAbi[85], IDiesisPositionAbi[86], IDiesisPositionAbi[87], IDiesisPositionAbi[88], IDiesisPositionAbi[89], IDiesisPositionAbi[90], IDiesisPositionAbi[91], IDiesisPositionAbi[92], IDiesisPositionAbi[93], IDiesisPositionAbi[94], IDiesisPositionAbi[95]] as const;
+
 // ── Read hooks ─────────────────────────────────────────────────────────
 
 export function useIDiesisPositionBalanceOf(address: Address, args: { owner: `0x${string}` }) {
@@ -423,6 +425,7 @@ export function useIDiesisPositionRevokeFunctionApproval(
   };
 }
 
+const _useIDiesisPositionSafeTransferFromAddressAddressUint256Abi = [IDiesisPositionAbi[27], ...contractErrors] as const;
 export function useIDiesisPositionSafeTransferFromAddressAddressUint256(
   address: Address,
 ): Omit<UseWriteContractReturnType, 'writeContract'> & {
@@ -434,13 +437,14 @@ export function useIDiesisPositionSafeTransferFromAddressAddressUint256(
     write: (args: { from: `0x${string}`, to: `0x${string}`, tokenId: bigint }) =>
       writeContract({
         address,
-        abi: IDiesisPositionAbi,
+        abi: _useIDiesisPositionSafeTransferFromAddressAddressUint256Abi,
         functionName: 'safeTransferFrom',
         args: [args.from, args.to, args.tokenId],
       }),
   };
 }
 
+const _useIDiesisPositionSafeTransferFromAddressAddressUint256BytesAbi = [IDiesisPositionAbi[26], ...contractErrors] as const;
 export function useIDiesisPositionSafeTransferFromAddressAddressUint256Bytes(
   address: Address,
 ): Omit<UseWriteContractReturnType, 'writeContract'> & {
@@ -452,7 +456,7 @@ export function useIDiesisPositionSafeTransferFromAddressAddressUint256Bytes(
     write: (args: { from: `0x${string}`, to: `0x${string}`, tokenId: bigint, data: `0x${string}` }) =>
       writeContract({
         address,
-        abi: IDiesisPositionAbi,
+        abi: _useIDiesisPositionSafeTransferFromAddressAddressUint256BytesAbi,
         functionName: 'safeTransferFrom',
         args: [args.from, args.to, args.tokenId, args.data],
       }),

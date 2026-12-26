@@ -3,7 +3,7 @@
 Generation requires explicit absolute `DIESIS_ARTIFACT_PREFLIGHT`,
 `DIESIS_ARTIFACT_MANIFEST`, `DIESIS_ARTIFACTS_DIR` and `ABI_TYPEGEN` paths.
 `ABI_TYPEGEN` must select an independently verified raw executable whose digest,
-version and source match the manifest. The SDK owns the exact 0.9.3 package pin,
+version and source match the manifest. The SDK owns the exact 0.10.0 package pin,
 but script-free installation does not download its raw binary. Neither the npm
 shim nor a missing package bin directory is used as a fallback.
 Both helpers recompute manifest validity through the real
@@ -23,7 +23,7 @@ Soldeer dependencies into the checkout. Pass `--contracts`, `--work`, and
 running `pnpm codegen`.
 
 Qualification verifies the `forgeds` release at `4ca15fc`, Solar 0.3.0 at
-`e7a91fc` (Solidity 0.8.38), and the abi-typegen 0.9.3 npm signature, SLSA
+`e7a91fc` (Solidity 0.8.38), and the abi-typegen 0.10.0 npm signature, SLSA
 provenance, package integrity, and platform archive checksum. It performs one
 offline source-only build with a fresh `forgeds` home. The capture wrapper
 adapts Solar's version banner and records the exact compiler inputs and outputs.

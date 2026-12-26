@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisBuybackBurnAbi } from '../../generated/viem/IDiesisBuybackBurn.abi.js';
 
 export interface IDiesisBuybackBurnContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisBuybackBurnContract;
+  attach(addressOrName: string): IDiesisBuybackBurnContract;
   cumulativeBurnedDs(overrides?: CallOverrides): Promise<BigNumber>;
   lastTwapAveragePrice(token: string, overrides?: CallOverrides): Promise<BigNumber>;
   nextWindowStartBlock(token: string, overrides?: CallOverrides): Promise<BigNumber>;

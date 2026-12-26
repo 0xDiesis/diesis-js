@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisNamePolicyAbi } from '../../generated/viem/IDiesisNamePolicy.abi.js';
 
 export interface IDiesisNamePolicyContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisNamePolicyContract;
+  attach(addressOrName: string): IDiesisNamePolicyContract;
   approveRecovery(node: BytesLike, newOwner: string, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   cancelRecovery(node: BytesLike, newOwner: string, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   finalizeRecovery(node: BytesLike, newOwner: string, overrides?: Overrides): Promise<ethers.ContractTransaction>;

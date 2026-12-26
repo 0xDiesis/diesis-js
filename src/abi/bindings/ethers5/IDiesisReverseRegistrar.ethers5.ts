@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisReverseRegistrarAbi } from '../../generated/viem/IDiesisReverseRegistrar.abi.js';
 
 export interface IDiesisReverseRegistrarContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisReverseRegistrarContract;
+  attach(addressOrName: string): IDiesisReverseRegistrarContract;
   controllers(controller: string, overrides?: CallOverrides): Promise<boolean>;
   name(addr: string, overrides?: CallOverrides): Promise<string>;
   node(addr: string, overrides?: CallOverrides): Promise<string>;

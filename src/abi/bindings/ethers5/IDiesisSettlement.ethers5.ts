@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisSettlementAbi } from '../../generated/viem/IDiesisSettlement.abi.js';
 
 export interface IDiesisSettlementContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisSettlementContract;
+  attach(addressOrName: string): IDiesisSettlementContract;
   acceptSessionKeyV2(principal: string, actionScope: BigNumberish, validUntil: BigNumberish, maxNotionalOrSpend: BigNumberish, allowedMarketsMask: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   authorizeSessionKeyV2(sessionKey: string, actionScope: BigNumberish, validUntil: BigNumberish, maxNotionalOrSpend: BigNumberish, allowedMarketsMask: BytesLike, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   availableBalance(user: string, token: string, overrides?: CallOverrides): Promise<BigNumber>;

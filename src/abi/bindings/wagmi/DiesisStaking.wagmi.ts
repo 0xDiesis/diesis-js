@@ -3,6 +3,8 @@ import { DiesisStakingAbi } from '../../generated/viem/DiesisStaking.abi.js';
 import { useReadContract, useWriteContract, type UseWriteContractReturnType, useWatchContractEvent } from 'wagmi';
 import type { Address } from 'viem';
 
+const contractErrors = [DiesisStakingAbi[164], DiesisStakingAbi[165], DiesisStakingAbi[166], DiesisStakingAbi[167], DiesisStakingAbi[168], DiesisStakingAbi[169], DiesisStakingAbi[170], DiesisStakingAbi[171], DiesisStakingAbi[172], DiesisStakingAbi[173], DiesisStakingAbi[174], DiesisStakingAbi[175], DiesisStakingAbi[176], DiesisStakingAbi[177], DiesisStakingAbi[178], DiesisStakingAbi[179], DiesisStakingAbi[180], DiesisStakingAbi[181], DiesisStakingAbi[182], DiesisStakingAbi[183], DiesisStakingAbi[184], DiesisStakingAbi[185], DiesisStakingAbi[186], DiesisStakingAbi[187], DiesisStakingAbi[188], DiesisStakingAbi[189], DiesisStakingAbi[190], DiesisStakingAbi[191], DiesisStakingAbi[192], DiesisStakingAbi[193], DiesisStakingAbi[194], DiesisStakingAbi[195], DiesisStakingAbi[196], DiesisStakingAbi[197], DiesisStakingAbi[198], DiesisStakingAbi[199], DiesisStakingAbi[200], DiesisStakingAbi[201], DiesisStakingAbi[202], DiesisStakingAbi[203], DiesisStakingAbi[204], DiesisStakingAbi[205], DiesisStakingAbi[206], DiesisStakingAbi[207], DiesisStakingAbi[208], DiesisStakingAbi[209], DiesisStakingAbi[210], DiesisStakingAbi[211], DiesisStakingAbi[212], DiesisStakingAbi[213]] as const;
+
 // ── Read hooks ─────────────────────────────────────────────────────────
 
 export function useDiesisStakingDiesisPosition(address: Address) {
@@ -1331,6 +1333,7 @@ export function useDiesisStakingResetValidatorApprovalKey(
   };
 }
 
+const _useDiesisStakingSafeTransferFromAddressAddressUint256Abi = [DiesisStakingAbi[104], ...contractErrors] as const;
 export function useDiesisStakingSafeTransferFromAddressAddressUint256(
   address: Address,
 ): Omit<UseWriteContractReturnType, 'writeContract'> & {
@@ -1342,13 +1345,14 @@ export function useDiesisStakingSafeTransferFromAddressAddressUint256(
     write: (args: { from: `0x${string}`, to: `0x${string}`, tokenId: bigint }) =>
       writeContract({
         address,
-        abi: DiesisStakingAbi,
+        abi: _useDiesisStakingSafeTransferFromAddressAddressUint256Abi,
         functionName: 'safeTransferFrom',
         args: [args.from, args.to, args.tokenId],
       }),
   };
 }
 
+const _useDiesisStakingSafeTransferFromAddressAddressUint256BytesAbi = [DiesisStakingAbi[105], ...contractErrors] as const;
 export function useDiesisStakingSafeTransferFromAddressAddressUint256Bytes(
   address: Address,
 ): Omit<UseWriteContractReturnType, 'writeContract'> & {
@@ -1360,7 +1364,7 @@ export function useDiesisStakingSafeTransferFromAddressAddressUint256Bytes(
     write: (args: { from: `0x${string}`, to: `0x${string}`, tokenId: bigint, data: `0x${string}` }) =>
       writeContract({
         address,
-        abi: DiesisStakingAbi,
+        abi: _useDiesisStakingSafeTransferFromAddressAddressUint256BytesAbi,
         functionName: 'safeTransferFrom',
         args: [args.from, args.to, args.tokenId, args.data],
       }),

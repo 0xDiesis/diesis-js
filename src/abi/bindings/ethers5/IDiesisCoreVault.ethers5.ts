@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { IDiesisCoreVaultAbi } from '../../generated/viem/IDiesisCoreVault.abi.js';
 
 export interface IDiesisCoreVaultContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): IDiesisCoreVaultContract;
+  attach(addressOrName: string): IDiesisCoreVaultContract;
   cancelExit(id: BigNumberish, queueIndex: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;
   deposit(id: BigNumberish, amount: BigNumberish, overrides?: PayableOverrides): Promise<ethers.ContractTransaction>;
   executeRiskParamChange(id: BigNumberish, overrides?: Overrides): Promise<ethers.ContractTransaction>;

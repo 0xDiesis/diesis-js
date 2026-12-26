@@ -3,6 +3,8 @@ import { ethers, type BigNumber, type BigNumberish, type BytesLike, type CallOve
 import { DiesisShieldedPoolAbi } from '../../generated/viem/DiesisShieldedPool.abi.js';
 
 export interface DiesisShieldedPoolContract extends ethers.Contract {
+  connect(signerOrProvider: ethers.Signer | ethers.providers.Provider | string): DiesisShieldedPoolContract;
+  attach(addressOrName: string): DiesisShieldedPoolContract;
   DENOMINATION(overrides?: CallOverrides): Promise<BigNumber>;
   DEPTH(overrides?: CallOverrides): Promise<BigNumber>;
   ENCRYPTED_NOTE_BYTES(overrides?: CallOverrides): Promise<BigNumber>;

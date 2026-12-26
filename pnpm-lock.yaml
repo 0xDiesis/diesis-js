@@ -197,8 +197,8 @@ importers:
         version: 0.7.6
     devDependencies:
       '@0xdoublesharp/abi-typegen':
-        specifier: 0.9.3
-        version: 0.9.3
+        specifier: 0.10.0
+        version: 0.10.0
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.15.0)
@@ -253,8 +253,8 @@ importers:
 
 packages:
 
-  '@0xdoublesharp/abi-typegen@0.9.3':
-    resolution: {integrity: sha512-65WfWmjtwff3cP031oVM1ARmyFmeCuLvTPOjHzUccVYA+4nmbym5BzARO8oLkvhTQIwsXVDJlx1CZuOItdUHkg==}
+  '@0xdoublesharp/abi-typegen@0.10.0':
+    resolution: {integrity: sha512-WJlSkF3gVdOua6zyN9uJEFBxY37cwe6YXU0Au/+t5wC6poK5i/ZV3w1oTgwyf0M+C2DEBbUyOIDsEU827+GOQQ==}
     hasBin: true
 
   '@adraffy/ens-normalize@1.11.1':
@@ -1895,7 +1895,7 @@ packages:
 
 snapshots:
 
-  '@0xdoublesharp/abi-typegen@0.9.3': {}
+  '@0xdoublesharp/abi-typegen@0.10.0': {}
 
   '@adraffy/ens-normalize@1.11.1': {}
 
